@@ -1,5 +1,6 @@
 # AdOps Platform — 广告投放自动化决策与多维 BI 运营中台
 
+[![CI](https://github.com/LeArNer-Whiter/ad-ops-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/LeArNer-Whiter/ad-ops-platform/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Architecture](https://img.shields.io/badge/Architecture-Layered%20DDD%20%2B%20SQLite%20WAL-0f766e)
 ![Tests](https://img.shields.io/badge/Unit%20%26%20Integration%20Tests-65%20Passing-16a34a)
@@ -131,7 +132,8 @@ ad-ops-platform/
 │  └─ tools/                     # 本地代理转发、SQLite WAL 在线热备工具
 ├─ tests/                        # 65 项单元与端到端集成测试（CI 自动验证）
 ├─ deploy/                       # Caddy 局域网 HTTPS / Cloudflare Tunnel / NSSM / 防火墙 / CI 模板
-└─ docs/                         # 精炼架构文档与数据/算法设计文档
+├─ docs/                         # 精炼架构文档与数据/算法设计文档
+└─ .github/workflows/ci.yml      # GitHub Actions CI（Python 3.11 / 3.12 自动编译与 65 项单测）
 ```
 
 ---
