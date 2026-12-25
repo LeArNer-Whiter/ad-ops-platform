@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成员与权限 · 运营控制台</title>
+<link rel="stylesheet" href="/console-static/console.css?v=init">
+<style>
+  html,body{margin:0;height:100%}
+  body{padding:0 0 32px;overflow-y:auto}
+  .topbar{
+    position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:12px 22px;border-bottom:1px solid var(--line);
+    background:rgba(27,34,44,.94);backdrop-filter:blur(12px);
+  }
+  .brand h1{margin:0;font-size:15.5px;font-weight:650}
+  .brand .sub{color:var(--dim2);font-size:11px;margin-top:2px}
+  .spacer{flex:1 1 auto}
+  main{padding:16px 22px 24px;max-width:1760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+  .role-card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+    padding:13px 15px;box-shadow:var(--shadow-card);display:flex;flex-direction:column;gap:6px;
+  }
+  .role-card-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .role-card b{color:var(--amber2);font-size:13.5px}
+  .role-card p{margin:0;color:var(--dim2);font-size:12px;line-height:1.55}
+  .role-perms{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;padding-top:8px;border-top:1px dashed var(--line2)}
+  .perm-tag{
+    font-size:10.5px;padding:1.5px 6px;border-radius:5px;
+    background:var(--ink);border:1px solid var(--line2);color:var(--dim);
+  }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow-card)}
+  .card-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .card-hd h2{margin:0;font-size:14px;font-weight:600}
+  .form-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--dim2)}
+  input,select{
+    background:var(--ink);border:1px solid var(--line);color:var(--fg);
+    padding:7px 10px;border-radius:8px;font:inherit;font-size:12.5px;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--amber)}
+  .tbl-wrap{overflow:auto;border-radius:8px;border:1px solid var(--line2)}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
+  th{background:var(--panel3);color:var(--dim);font-weight:600;font-size:11.5px;white-space:nowrap}
+  tbody tr:hover td{background:var(--panel2)}
+  tbody tr:last-child td{border-bottom:none}
+  .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;border:1px solid transparent}
+  .on{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-line)}
+  .off{background:var(--bad-bg);color:var(--bad);border-color:var(--bad-line)}
+  .ops{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">
+    <h1>成员与权限分级管理</h1>
+    <div class="sub">新增成员默认分配「全功能运营」，可随时按需切换为财务专员或只读观察员，全部变更写入审计日志</div>
+  </div>
+  <span class="spacer"></span>
+  <button class="c-btn" id="refreshBtn">刷新列表</button>
+</div>
+
+<main>
+  <div class="grid" id="roleCards"></div>
+
+  <section class="card">
+    <div class="card-hd"><h2>新增成员账号</h2></div>
+    <form class="form-row" id="createForm">
+      <label>用户名（3~32 位字母/数字）
+        <input id="newUser" placeholder="例如 zhangsan" style="width:170px" required>
+      </label>
+      <label>显示姓名
+        <input id="newName" placeholder="例如 张三" style="width:136px">
+      </label>
+      <label>初始密码（≥8 位）
+        <span class="c-pw-wrap" style="width:190px">
+          <input id="newPwd" type="password" placeholder="至少 8 位" required>
+          <button type="button" class="c-pw-eye" id="newPwdEye" title="显示/隐藏密码">👁</button>
+        </span>
+      </label>
+      <button type="button" class="c-btn" id="genPwdBtn" title="生成 12 位随机强密码并复制">随机强密码</button>
+      <label>权限角色
+        <select id="newRole" style="width:190px"></select>
+      </label>
+      <button type="submit" class="c-btn primary" id="createBtn">创建成员</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-hd">
+      <h2>成员列表 <span class="mono" id="userCnt" style="font-size:12px;color:var(--dim2);font-weight:400"></span></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="search" id="userKw" placeholder="搜索姓名 / 用户名" style="width:190px">
+        <select id="userRoleFlt"><option value="">全部角色</option></select>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th style="width:56px">ID</th>
+          <th>姓名 / 用户名</th>
+          <th style="width:200px">权限角色</th>
+          <th style="width:82px">状态</th>
+          <th style="width:86px">在线会话</th>
+          <th style="width:152px">最近登录</th>
+          <th style="width:230px">操作</th>
+        </tr></thead>
+        <tbody id="tbody"><tr><td colspan="7" style="text-align:center;color:var(--dim2);padding:24px">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script src="/console-static/console_ui.js?v=init"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = ConsoleUI.esc;
+  let roles = [], permMap = {}, usersCache = [];
+
+  async function api(url, opts) {
+    const r = await fetch(url, opts);
+    if (r.status === 401) { window.top.location.href = '/login'; throw new Error('请重新登录'); }
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    return d;
+  }
+
+  async function loadRoles() {
+    const d = await api('/api/admin/roles', { cache: 'no-store' });
+    roles = d.roles || [];
+    permMap = d.permissions || {};
+    $('roleCards').innerHTML = roles.map((r) => {
+      const pList = r.perms || [];
+      const tags = pList.map((pk) => {
+        const desc = permMap[pk] || pk;
+        const shortDesc = desc.replace(/（[^）]*）/g, '').slice(0, 14);
+        return `<span class="perm-tag" title="${esc(pk + '：' + desc)}">${esc(shortDesc)}</span>`;
+      }).join('');
+      return `
+        <div class="role-card">
+          <div class="role-card-hd">
+            <b>${esc(r.label)}</b>
+            <span class="mono" style="color:var(--dim2);font-size:11px">(${esc(r.key)}) · ${pList.length} 项权限</span>
+          </div>
+          <p>${esc(r.desc)}</p>
+          <div class="role-perms">${tags}</div>
+        </div>`;
+    }).join('');
+    $('newRole').innerHTML = roles.map((r) =>
+      `<option value="${esc(r.key)}" ${r.key === 'operator_all' ? 'selected' : ''}>${esc(r.label)}</option>`
+    ).join('');
+    $('userRoleFlt').innerHTML = '<option value="">全部角色</option>' + roles.map((r) =>
+      `<option value="${esc(r.key)}">${esc(r.label)}</option>`
+    ).join('');
+  }
+
+  function renderUsers() {
+    const kw = $('userKw').value.trim().toLowerCase();
+    const rf = $('userRoleFlt').value;
+    const list = usersCache.filter((u) => {
+      if (rf && u.role !== rf) return false;
+      if (kw && !`${u.username} ${u.display_name}`.toLowerCase().includes(kw)) return false;
+      return true;
+    });
+    $('userCnt').textContent = `（${list.length} / ${usersCache.length} 人）`;
+    $('tbody').innerHTML = list.length ? list.map((u) => {
+      const opts = roles.map((r) =>
+        `<option value="${esc(r.key)}" ${r.key === u.role ? 'selected' : ''}>${esc(r.label)}</option>`
+      ).join('');
+      return `<tr>
+        <td class="mono">${u.id}</td>
+        <td>
+          <div><b>${esc(u.display_name)}</b></div>
+          <div class="mono" style="color:var(--dim2);font-size:11.5px"><span class="copyable" data-copy="${esc(u.username)}" data-copy-label="用户名">${esc(u.username)}</span></div>
+        </td>
+        <td><select class="roleSel" data-id="${u.id}">${opts}</select></td>
+        <td><span class="tag ${u.is_active ? 'on' : 'off'}">${u.is_active ? '启用' : '已停用'}</span></td>
+        <td class="mono">${u.active_sessions || 0}</td>
+        <td class="mono" style="color:var(--dim)">${esc(u.last_login_at || '-')}</td>
+        <td>
+          <div class="ops">
+            <button class="c-btn sm ${u.is_active ? 'danger' : 'ok'} btnToggle" data-id="${u.id}" data-name="${esc(u.display_name)}" data-active="${u.is_active ? '1' : '0'}">${u.is_active ? '停用' : '启用'}</button>
+            <button class="c-btn sm btnPwd" data-id="${u.id}" data-name="${esc(u.display_name)}">重置密码</button>
+            <button class="c-btn sm danger btnRevoke" data-id="${u.id}" data-name="${esc(u.display_name)}">强制下线</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--dim2);padding:24px">没有匹配的成员</td></tr>';
+  }
+
+  async function loadUsers() {
+    const d = await api('/api/admin/users', { cache: 'no-store' });
+    usersCache = d.users || [];
+    renderUsers();
+  }
+
+  $('newPwdEye').onclick = () => {
+    const inp = $('newPwd');
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    $('newPwdEye').textContent = show ? '🙈' : '👁';
+  };
+  $('genPwdBtn').onclick = () => {
+    const p = ConsoleUI.genPassword(12);
+    $('newPwd').value = p;
+    $('newPwd').type = 'text';
+    $('newPwdEye').textContent = '🙈';
+    ConsoleUI.copyText(p, '初始密码');
+  };
+
+  $('createForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: $('newUser').value.trim(),
+          display_name: $('newName').value.trim(),
+          password: $('newPwd').value,
+          role: $('newRole').value,
+        }),
+      });
+      $('newUser').value = ''; $('newName').value = ''; $('newPwd').value = '';
+      $('newPwd').type = 'password'; $('newPwdEye').textContent = '👁';
+      ConsoleUI.toast('成员创建成功', 'ok');
+      await loadUsers();
+    } catch (err) { ConsoleUI.toast(err.message, 'err'); }
+  });
+
+  $('tbody').addEventListener('change', async (e) => {
+    const sel = e.target.closest('.roleSel');
+    if (!sel) return;
+    try {
+      await api(`/api/admin/users/${sel.dataset.id}/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: sel.value }),
+      });
+      ConsoleUI.toast('角色权限已更新', 'ok');
+      await loadUsers();
+    } catch (err) { ConsoleUI.toast(err.message, 'err'); await loadUsers(); }
+  });
+
+  $('tbody').addEventListener('click', async (e) => {
+    const tog = e.target.closest('.btnToggle');
+    if (tog) {
+      const nextActive = tog.dataset.active !== '1';
+      const ok = await ConsoleUI.confirmDialog({
+        title: nextActive ? '启用成员账号' : '停用成员账号',
+        message: nextActive ? `确认重新启用「${tog.dataset.name}」？` : `确认停用「${tog.dataset.name}」？`,
+        detail: nextActive ? '启用后该成员可正常登录并使用所分配角色权限。' : '停用后将立即吊销该成员全部在线会话，且无法再次登录。',
+        confirmText: nextActive ? '确认启用' : '确认停用',
+        danger: !nextActive,
+      });
+      if (!ok) return;
+      try {
+        await api(`/api/admin/users/${tog.dataset.id}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_active: nextActive }),
+        });
+        ConsoleUI.toast(nextActive ? '账号已启用' : '账号已停用并下线', 'ok');
+        await loadUsers();
+      } catch (err) { ConsoleUI.toast(err.message, 'err'); }
+      return;
+    }
+    const pwdBtn = e.target.closest('.btnPwd');
+    if (pwdBtn) {
+      const res = await ConsoleUI.passwordDialog({
+        title: `重置「${pwdBtn.dataset.name}」密码`,
+        subtitle: '密码全程密文输入，可点击「生成随机强密码」自动生成并复制。',
+        requireOld: false,
+        showGenerator: true,
+        confirmText: '确认重置',
+      });
+      if (!res) return;
+      try {
+        await api(`/api/admin/users/${pwdBtn.dataset.id}/password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: res.newPassword }),
+        });
+        ConsoleUI.toast('密码已重置并生效', 'ok');
+        await loadUsers();
+      } catch (err) { ConsoleUI.toast(err.message, 'err'); }
+      return;
+    }
+    const rev = e.target.closest('.btnRevoke');
+    if (rev) {
+      const ok = await ConsoleUI.confirmDialog({
+        title: '强制下线确认',
+        message: `确认将「${rev.dataset.name}」的全部在线会话强制下线？`,
+        detail: '对方下次刷新或操作时将被要求重新登录。',
+        confirmText: '强制下线',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        const d = await api(`/api/admin/users/${rev.dataset.id}/revoke`, { method: 'POST' });
+        ConsoleUI.toast(d.message || '已强制下线', 'ok');
+        await loadUsers();
+      } catch (err) { ConsoleUI.toast(err.message, 'err'); }
+    }
+  });
+
+  $('userKw').addEventListener('input', renderUsers);
+  $('userRoleFlt').addEventListener('change', renderUsers);
+  $('refreshBtn').onclick = () => loadUsers().then(() => ConsoleUI.toast('列表已刷新', 'info', 1500)).catch((e) => ConsoleUI.toast(e.message, 'err'));
+
+  loadRoles().then(loadUsers).catch((e) => ConsoleUI.toast(e.message, 'err'));
+})();
+</script>
+</body>
+</html>

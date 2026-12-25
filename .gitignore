@@ -1,0 +1,37 @@
+# Python 缓存与虚拟环境
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# 生产运行态数据、日志、产物与热备份（绝不纳入 Git）
+data/
+logs/
+输出/
+backups/
+*.db
+*.db-shm
+*.db-wal
+.auto_profile/
+asset_cache/
+app/console/data_report/cache/
+
+# 敏感凭据与本机环境覆写文件
+.env
+.env.*
+!.env.example
+*credentials*.json
+!*credentials*.example.json
+
+# 大体积工具二进制、本机反代配置与自签证书（服务器本地存放，不进仓库）
+tools/*.exe
+tools/*.crt
+tools/*.pyw
+tools/Caddyfile*
+.trae-html-share-packages/
+
+# 切换/回滚用的多版本代码目录（保留在本地，不提交）
+_app_old_*/
+_app_new_*/
+_app_v*/

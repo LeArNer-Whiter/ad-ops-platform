@@ -1,0 +1,20 @@
+# 快手运营控制台 · 外网零端口暴露反向代理模板（Cloudflare Tunnel）
+#
+# 使用步骤（直接复用项目已有的 tools\cloudflared.exe）：
+#   1. .\tools\cloudflared.exe tunnel login
+#   2. .\tools\cloudflared.exe tunnel create kuaishou-ops
+#   3. .\tools\cloudflared.exe tunnel route dns kuaishou-ops ops.yourdomain.com
+#   4. 复制本文件到 %USERPROFILE%\.cloudflared\config.yml 并填入真实 UUID 与路径
+#   5. 强烈建议在 Cloudflare Zero Trust Access 为该域名开启「仅允许 5 人邮箱登录」
+#   6. .\tools\cloudflared.exe service install   （注册为 Windows 开机服务）
+
+tunnel: REPLACE_WITH_YOUR_TUNNEL_UUID
+credentials-file: C:\srv\ad-ops\deploy\REPLACE_WITH_YOUR_TUNNEL_UUID.json
+
+ingress:
+  - hostname: ops.yourdomain.com
+    service: http://127.0.0.1:8770
+    originRequest:
+      noTLSVerify: true
+      connectTimeout: 15s
+  - service: http_status:404

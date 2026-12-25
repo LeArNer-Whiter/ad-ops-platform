@@ -1,0 +1,74 @@
+/* 快手媒体报表专属主题与列布局（公共基础样式由 /bi-static/base.css 提供） */
+.legend .sw.bar { background: rgba(64,158,255,.5); }
+.legend .sw.line-d0 { height: 0; border-top: 2px dashed var(--orange); border-radius: 0; }
+.legend .sw.line-ltv { height: 2.5px; background: #4f46e5; border-radius: 2px; }
+
+.cards-list { min-width: 930px; }
+.card-grid-row {
+  display: grid;
+  grid-template-columns: 24px minmax(220px, 2fr) minmax(125px, 1.1fr) 114px 104px 104px 118px 74px 68px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 10px 14px;
+}
+
+.roi-pair { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 4px; }
+.roi-pair .d0 { font-size: 11.5px; font-weight: 500; }
+.roi-pair .arr { font-size: 10px; color: #cbd5e1; }
+
+.os-pill {
+  font-size: 10px; font-weight: 500; padding: 0 5px; border-radius: 4px;
+  background: #eaf2fd; color: var(--blue-dark); flex: none; line-height: 1.55;
+}
+.svg-legend .lg-d0 { width: 12px; height: 0; border-top: 2px dashed var(--orange); }
+.svg-legend .lg-ltv { width: 12px; height: 2.5px; background: #4f46e5; border-radius: 2px; }
+.svg-legend .lg-roas { width: 12px; height: 0; border-top: 2px dashed var(--green); }
+
+.sub-table th:first-child, .sub-table td:first-child { min-width: 240px; }
+.pill-id {
+  font-size: 10.5px; font-family: ui-monospace, Consolas, monospace;
+  padding: 1px 6px; border-radius: 4px; background: #f0f3f7; color: var(--text-2); flex: none;
+}
+.pill-nick {
+  font-size: 10.5px; padding: 1px 6px; border-radius: 4px;
+  background: #ebf5ff; color: var(--blue-dark); font-weight: 500; flex: none;
+}
+
+.val-ltv { color: #4f46e5; font-weight: 600; }
+.m-item b.val-ltv { color: #4f46e5; }
+
+/* 升级版快手 D0~D60 LTV 浮窗（蓝白 + 靛青蓝体系） */
+.ltv-pop { width: 410px; border-radius: 11px; padding: 12px 14px 11px; }
+.ltv-head b { font-size: 13.5px; }
+.ltv-badge { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #eef2ff; color: #4f46e5; }
+.ltv-badge.ok { background: #eefaf4; color: #169859; }
+.ltv-badge[hidden] { display: none; }
+.ltv-gap-tip { color: #b4690e; font-size: 11px; }
+.ltv-gap-row {
+  text-align: center; font-size: 10.5px; color: #64748b; padding: 3px 0; margin: 2px 0;
+  border-top: 1px dashed #cbd5e1; border-bottom: 1px dashed #cbd5e1; background: #f8fafc; border-radius: 3px;
+}
+.ltv-spark { margin-bottom: 8px; border: 1px solid var(--line-soft); border-radius: 6px; background: #fafcff; padding: 4px 6px; }
+.ltv-spark-empty { text-align: center; font-size: 11px; color: var(--text-3); padding: 8px 0; }
+.ltv-milestones { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.ms-chip {
+  flex: 1 1 54px; background: #f5f8ff; border: 1px solid #dbe7fb; border-radius: 6px;
+  padding: 4px 6px; display: flex; flex-direction: column; align-items: center; font-variant-numeric: tabular-nums;
+}
+.ms-chip.long-tail { background: #eef2ff; border-color: #c7d2fe; }
+.ms-chip i { font-style: normal; font-size: 10px; color: var(--text-3); }
+.ms-chip.long-tail i { color: #4f46e5; font-weight: 600; }
+.ms-chip b { font-size: 11.5px; color: var(--text); font-weight: 700; }
+.ms-chip em { font-style: normal; font-size: 10px; color: #4f46e5; font-weight: 600; }
+.ltv-body { max-height: 230px; }
+.ltv-row {
+  display: grid; grid-template-columns: 38px 1fr 72px 54px 48px; align-items: center;
+  gap: 6px; padding: 2.5px 0; font-size: 11.5px; font-variant-numeric: tabular-nums;
+}
+.ltv-row i { font-style: normal; color: var(--text-3); }
+.ltv-row.k0 .ltv-bar em { background: var(--orange); }
+.ltv-row.long-tail i { color: #4f46e5; font-weight: 600; }
+.ltv-row.long-tail .ltv-bar em { background: linear-gradient(90deg, #818cf8, #4f46e5); }
+.ltv-row .col-amt { text-align: right; color: var(--text-2); }
+.ltv-row .col-roi { text-align: right; font-weight: 600; color: var(--text); }
+.ltv-row .col-mult { text-align: right; font-weight: 600; color: #4f46e5; }

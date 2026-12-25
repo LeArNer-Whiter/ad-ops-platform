@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>审计日志 · 运营控制台</title>
+<link rel="stylesheet" href="/console-static/console.css?v=init">
+<style>
+  html,body{margin:0;height:100%}
+  body{padding:0 0 28px;overflow-y:auto}
+  .topbar{
+    position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:12px 22px;border-bottom:1px solid var(--line);
+    background:rgba(27,34,44,.94);backdrop-filter:blur(12px);
+  }
+  .brand h1{margin:0;font-size:15.5px;font-weight:650}
+  .brand .sub{color:var(--dim2);font-size:11px;margin-top:2px}
+  .spacer{flex:1 1 auto}
+  main{padding:16px 22px 24px;max-width:1760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow-card)}
+  .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  .qdates{display:flex;gap:5px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  .qdates span{font-size:11.5px;color:var(--dim2);margin-right:2px}
+  .qdates button{
+    background:var(--ink);border:1px solid var(--line);color:var(--dim);
+    padding:3px 10px;border-radius:6px;font:inherit;font-size:11.5px;cursor:pointer;transition:.14s;
+  }
+  .qdates button:hover,.qdates button.on{border-color:var(--amber-line);background:var(--amber-bg);color:var(--amber2)}
+  label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--dim2)}
+  input,select{
+    background:var(--ink);border:1px solid var(--line);color:var(--fg);
+    padding:6px 9px;border-radius:8px;font:inherit;font-size:12.5px;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--amber)}
+  .table-wrap{overflow:auto;max-height:calc(100vh - 295px);border-radius:8px;border:1px solid var(--line2)}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+  th,td{padding:8px 11px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+  th{position:sticky;top:0;background:var(--panel3);color:var(--dim);font-weight:600;font-size:11.5px;white-space:nowrap;z-index:1}
+  tbody tr:hover td{background:var(--panel2)}
+  tbody tr:last-child td{border-bottom:none}
+  .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;border:1px solid transparent}
+  .st-ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-line)}
+  .st-failed{background:var(--bad-bg);color:var(--bad);border-color:var(--bad-line)}
+  .st-denied{background:var(--amber-bg);color:var(--amber2);border-color:var(--amber-line)}
+  .mod-pill{
+    display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:600;
+    background:var(--panel3);color:var(--fg);border:1px solid var(--line2);margin-right:5px;
+  }
+  .pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--dim2);font-size:12px;flex-wrap:wrap;gap:8px}
+  .detail-mask{display:none;position:fixed;inset:0;z-index:90;background:rgba(9,13,19,.74);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:18px}
+  .detail-mask.on{display:flex}
+  .detail-box{width:min(780px,100%);max-height:86vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-pop);overflow:hidden}
+  .detail-hd{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--panel2);border-bottom:1px solid var(--line2)}
+  .detail-hd h3{margin:0;font-size:14px}
+  .detail-bd{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+  .d-tabs{display:inline-flex;padding:2px;background:var(--ink);border:1px solid var(--line);border-radius:8px;gap:2px}
+  .d-tabs button{border:0;background:transparent;color:var(--dim);padding:4px 11px;border-radius:6px;font:inherit;font-size:11.5px;cursor:pointer}
+  .d-tabs button.on{background:var(--amber-bg);color:var(--amber2);font-weight:600}
+  .diff-tbl{width:100%;border-collapse:collapse;font-size:12px}
+  .diff-tbl th,.diff-tbl td{padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:top;word-break:break-all}
+  .diff-tbl th{background:var(--panel2);color:var(--dim2);font-size:11px}
+  .df-add{background:rgba(52,211,153,.09)}
+  .df-del{background:rgba(248,113,113,.09)}
+  .df-chg{background:rgba(240,169,46,.10)}
+  .df-old{color:var(--bad);text-decoration:line-through;opacity:.85;margin-right:6px}
+  .df-new{color:var(--ok);font-weight:600}
+  pre{background:var(--ink);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;overflow:auto;max-height:240px;font-size:12px;margin:4px 0 10px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">
+    <h1>操作审计日志</h1>
+    <div class="sub">全量记录登录、保底调参、规则变更、批量保底、转账与成员管理写操作（data/auth_audit.db）</div>
+  </div>
+  <span class="spacer"></span>
+  <button class="c-btn" id="exportBtn">导出 CSV</button>
+  <button class="c-btn primary" id="refreshBtn">立即刷新</button>
+</div>
+
+<main>
+  <section class="card">
+    <div class="qdates" id="qDates">
+      <span>快捷范围：</span>
+      <button type="button" data-range="today">今天</button>
+      <button type="button" data-range="7">近 7 天</button>
+      <button type="button" data-range="30">近 30 天</button>
+      <button type="button" data-range="all" class="on">全部</button>
+    </div>
+    <div class="filters">
+      <label>开始日期 <input type="date" id="start"></label>
+      <label>结束日期 <input type="date" id="end"></label>
+      <label>操作人 <input id="user" placeholder="用户名或姓名" style="width:136px"></label>
+      <label>模块
+        <select id="module">
+          <option value="">全部模块</option>
+          <option value="baodi">保底消耗</option>
+          <option value="transfer">转账中心</option>
+          <option value="auth">登录认证</option>
+          <option value="admin">成员管理</option>
+          <option value="audit">审计导出</option>
+        </select>
+      </label>
+      <label>结果
+        <select id="result">
+          <option value="">全部结果</option>
+          <option value="ok">成功 (ok)</option>
+          <option value="failed">失败 (failed)</option>
+          <option value="denied">拒绝 / 越权 (denied)</option>
+        </select>
+      </label>
+      <label>关键词 <input id="kw" type="search" placeholder="动作 / 对象 / 说明" style="width:190px"></label>
+      <button class="c-btn primary" id="searchBtn">筛选</button>
+      <button class="c-btn" id="resetBtn">重置</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th style="width:58px">ID</th>
+          <th style="width:146px">时间</th>
+          <th style="width:128px">操作人</th>
+          <th style="width:118px">来源 IP</th>
+          <th style="width:186px">模块 / 动作</th>
+          <th style="width:136px">对象</th>
+          <th style="width:82px">结果</th>
+          <th>说明</th>
+          <th style="width:74px">详情</th>
+        </tr></thead>
+        <tbody id="tbody"><tr><td colspan="9" style="text-align:center;color:var(--dim2);padding:28px">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span id="summary">共 0 条记录</span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="c-btn sm" id="prevBtn">上一页</button>
+        <span id="pageInfo" class="mono">1 / 1</span>
+        <button class="c-btn sm" id="nextBtn">下一页</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="detail-mask" id="dlgMask">
+  <div class="detail-box" role="dialog" aria-modal="true">
+    <div class="detail-hd">
+      <h3 id="dlgTitle">审计详情</h3>
+      <span class="spacer"></span>
+      <div class="d-tabs" id="dlgTabs">
+        <button type="button" data-mode="diff" class="on">变更对比</button>
+        <button type="button" data-mode="raw">原始 JSON</button>
+      </div>
+      <button class="c-btn sm" id="dlgCopyBtn">复制 JSON</button>
+      <button class="c-btn sm" id="dlgCloseBtn">关闭</button>
+    </div>
+    <div class="detail-bd">
+      <div id="dlgDiffPane"></div>
+      <div id="dlgRawPane" style="display:none">
+        <div style="font-size:12px;color:var(--dim2)">变更前 (before_json)</div>
+        <pre id="dlgBefore" class="mono"></pre>
+        <div style="font-size:12px;color:var(--dim2)">变更后 / 提交参数 (after_json)</div>
+        <pre id="dlgAfter" class="mono"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/console-static/console_ui.js?v=init"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = ConsoleUI.esc;
+  let offset = 0, limit = 50, total = 0, cacheRows = [], activeRow = null;
+
+  const MOD_ZH = { baodi: '保底', transfer: '转账', auth: '认证', admin: '成员', audit: '审计' };
+  const ACT_ZH = {
+    'auth.login': '账号登录', 'auth.logout': '退出登录', 'auth.setup': '初始化管理员',
+    'auth.password': '修改密码', 'page.access': '访问受限页面',
+    'user.create': '创建成员', 'user.update': '修改成员/权限', 'user.password': '重置密码', 'user.revoke': '强制下线',
+    'audit.export': '导出审计 CSV',
+    'task.enable': '开启自动保底', 'task.disable': '关闭自动保底',
+    'daycap.set': '修改单户上限', 'strategy.set': '切换增幅策略', 'guard.set': '修改兜底止损',
+    'rules.product.save': '保存产品 ROI 规则', 'rules.product.delete': '删除产品 ROI 规则',
+    'rules.guard.save': '保存止损规则', 'rules.guard.delete': '删除止损规则',
+    'batch.submit': '提交批量保底', 'batch.precheck': '发起只读预检', 'batch.retry': '重试批量保底',
+    'transfer.auto.enable': '开启自动转账', 'transfer.auto.disable': '关闭自动转账',
+    'transfer.manual.submit': '提交手动转账', 'transfer.reverse.submit': '提交反向转回', 'transfer.accounts.check': '转账账户预检',
+  };
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function isoDaysAgo(n) {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function queryParams(includePaging) {
+    const p = new URLSearchParams();
+    if ($('start').value) p.set('start', $('start').value);
+    if ($('end').value) p.set('end', $('end').value);
+    if ($('user').value.trim()) p.set('user', $('user').value.trim());
+    if ($('module').value) p.set('module', $('module').value);
+    if ($('result').value) p.set('result', $('result').value);
+    if ($('kw').value.trim()) p.set('q', $('kw').value.trim());
+    if (includePaging) { p.set('limit', String(limit)); p.set('offset', String(offset)); }
+    return p.toString();
+  }
+
+  function parseObj(raw) {
+    if (!raw) return null;
+    try {
+      const v = JSON.parse(raw);
+      return (v && typeof v === 'object' && !Array.isArray(v)) ? v : { value: v };
+    } catch (e) { return { raw: String(raw) }; }
+  }
+  function prettyJson(raw) {
+    if (!raw) return '（无）';
+    try { return JSON.stringify(JSON.parse(raw), null, 2); } catch (e) { return String(raw); }
+  }
+  function fmtVal(v) {
+    if (v === undefined) return '（无）';
+    if (v === null) return 'null';
+    return typeof v === 'object' ? JSON.stringify(v) : String(v);
+  }
+
+  function renderDiff(row) {
+    const b = parseObj(row.before_json);
+    const a = parseObj(row.after_json);
+    if (!b && !a) {
+      $('dlgDiffPane').innerHTML = '<div style="color:var(--dim2);padding:16px;text-align:center">该记录无结构化变更参数</div>';
+      return;
+    }
+    const keys = Array.from(new Set([...(b ? Object.keys(b) : []), ...(a ? Object.keys(a) : [])]));
+    const trs = keys.map((k) => {
+      const hasB = !!(b && Object.prototype.hasOwnProperty.call(b, k));
+      const hasA = !!(a && Object.prototype.hasOwnProperty.call(a, k));
+      const vb = hasB ? fmtVal(b[k]) : '';
+      const va = hasA ? fmtVal(a[k]) : '';
+      let cls = '', tag = '<span class="tag" style="color:var(--dim2);border-color:var(--line2)">未变</span>', cell = `<span class="mono">${esc(va)}</span>`;
+      if (!hasB && hasA) {
+        cls = 'df-add';
+        tag = '<span class="tag st-ok">新增/参数</span>';
+        cell = `<span class="mono df-new">${esc(va)}</span>`;
+      } else if (hasB && !hasA) {
+        cls = 'df-del';
+        tag = '<span class="tag st-failed">移除</span>';
+        cell = `<span class="mono df-old">${esc(vb)}</span>`;
+      } else if (vb !== va) {
+        cls = 'df-chg';
+        tag = '<span class="tag st-denied">变更</span>';
+        cell = `<span class="mono df-old">${esc(vb)}</span> → <span class="mono df-new">${esc(va)}</span>`;
+      }
+      return `<tr class="${cls}"><td class="mono" style="width:160px;color:var(--dim)">${esc(k)}</td><td style="width:92px">${tag}</td><td>${cell}</td></tr>`;
+    }).join('');
+    $('dlgDiffPane').innerHTML = `<table class="diff-tbl"><thead><tr><th>字段</th><th>类型</th><th>内容对比</th></tr></thead><tbody>${trs}</tbody></table>`;
+  }
+
+  function openDetail(row) {
+    activeRow = row;
+    const actLbl = ACT_ZH[row.action] || row.action;
+    $('dlgTitle').textContent = `#${row.id} · ${row.display_name || row.username} · ${actLbl}`;
+    renderDiff(row);
+    $('dlgBefore').textContent = prettyJson(row.before_json);
+    $('dlgAfter').textContent = prettyJson(row.after_json);
+    setDlgTab('diff');
+    $('dlgMask').classList.add('on');
+  }
+  function closeDetail() { $('dlgMask').classList.remove('on'); }
+  function setDlgTab(mode) {
+    document.querySelectorAll('#dlgTabs button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+    $('dlgDiffPane').style.display = mode === 'diff' ? 'block' : 'none';
+    $('dlgRawPane').style.display = mode === 'raw' ? 'block' : 'none';
+  }
+
+  async function load() {
+    try {
+      const r = await fetch('/api/audit/logs?' + queryParams(true), { cache: 'no-store' });
+      if (r.status === 401) { window.top.location.href = '/login'; return; }
+      const d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+      total = d.total || 0;
+      cacheRows = d.rows || [];
+      $('tbody').innerHTML = cacheRows.length ? cacheRows.map((x, idx) => {
+        const cls = x.result === 'ok' ? 'st-ok' : (x.result === 'denied' ? 'st-denied' : 'st-failed');
+        const resLbl = x.result === 'ok' ? '成功' : (x.result === 'denied' ? '越权/拒绝' : '失败');
+        const hasDetail = !!(x.before_json || x.after_json);
+        const modLbl = MOD_ZH[x.module] || x.module;
+        const actLbl = ACT_ZH[x.action] || x.action;
+        return `<tr>
+          <td class="mono dim2">${x.id}</td>
+          <td class="mono" style="white-space:nowrap">${esc(x.t)}</td>
+          <td><div><b>${esc(x.display_name || '-')}</b></div><div class="mono" style="color:var(--dim2);font-size:11px">${esc(x.username)}</div></td>
+          <td class="mono">${x.ip ? `<span class="copyable" data-copy="${esc(x.ip)}" data-copy-label="IP">${esc(x.ip)}</span>` : '-'}</td>
+          <td><div><span class="mod-pill">${esc(modLbl)}</span>${esc(actLbl)}</div><div class="mono" style="color:var(--dim2);font-size:11px">${esc(x.action)}</div></td>
+          <td class="mono">${x.target ? `<span class="copyable" data-copy="${esc(x.target)}" data-copy-label="对象">${esc(x.target)}</span>` : '<span style="color:var(--dim2)">-</span>'}</td>
+          <td><span class="tag ${cls}">${esc(resLbl)}</span></td>
+          <td>${esc(x.message || '')}</td>
+          <td>${hasDetail ? `<button class="c-btn sm detail-btn" data-idx="${idx}">查看</button>` : '<span style="color:var(--dim2)">-</span>'}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--dim2);padding:28px">暂无匹配记录</td></tr>';
+
+      const curPage = Math.floor(offset / limit) + 1;
+      const pages = Math.max(1, Math.ceil(total / limit));
+      $('summary').textContent = `共 ${total} 条记录`;
+      $('pageInfo').textContent = `${curPage} / ${pages}`;
+      $('prevBtn').disabled = offset <= 0;
+      $('nextBtn').disabled = offset + limit >= total;
+    } catch (e) {
+      $('tbody').innerHTML = `<tr><td colspan="9" style="color:var(--bad);padding:18px">加载失败：${esc(e.message)}</td></tr>`;
+    }
+  }
+
+  $('qDates').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-range]');
+    if (!btn) return;
+    document.querySelectorAll('#qDates button').forEach((b) => b.classList.toggle('on', b === btn));
+    const r = btn.dataset.range;
+    if (r === 'all') { $('start').value = ''; $('end').value = ''; }
+    else if (r === 'today') { const t = isoDaysAgo(0); $('start').value = t; $('end').value = t; }
+    else { $('start').value = isoDaysAgo(Number(r) - 1); $('end').value = isoDaysAgo(0); }
+    offset = 0; load();
+  });
+
+  $('tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('.detail-btn');
+    if (!btn) return;
+    const row = cacheRows[Number(btn.dataset.idx)];
+    if (row) openDetail(row);
+  });
+
+  $('dlgTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]');
+    if (b) setDlgTab(b.dataset.mode);
+  });
+  $('dlgCloseBtn').onclick = closeDetail;
+  $('dlgMask').addEventListener('click', (e) => { if (e.target === $('dlgMask')) closeDetail(); });
+  $('dlgCopyBtn').onclick = () => {
+    if (!activeRow) return;
+    ConsoleUI.copyText(JSON.stringify({
+      before: parseObj(activeRow.before_json),
+      after: parseObj(activeRow.after_json),
+    }, null, 2), '变更 JSON');
+  };
+  ConsoleUI.bindModalEsc(() => $('dlgMask').classList.contains('on'), closeDetail);
+
+  $('searchBtn').onclick = () => { offset = 0; load(); };
+  $('refreshBtn').onclick = () => { load(); ConsoleUI.toast('审计日志已刷新', 'info', 1600); };
+  $('resetBtn').onclick = () => {
+    ['start', 'end', 'user', 'module', 'result', 'kw'].forEach((id) => $(id).value = '');
+    document.querySelectorAll('#qDates button').forEach((b) => b.classList.toggle('on', b.dataset.range === 'all'));
+    offset = 0; load();
+  };
+  $('prevBtn').onclick = () => { offset = Math.max(0, offset - limit); load(); };
+  $('nextBtn').onclick = () => { if (offset + limit < total) { offset += limit; load(); } };
+  $('exportBtn').onclick = () => { location.href = '/api/audit/export?' + queryParams(false); };
+  ['kw', 'user'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { offset = 0; load(); } }));
+
+  load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+# 快手运营控制台 · 局域网 HTTPS 反向代理配置模板（Caddy v2）
+#
+# 使用步骤：
+#   1. 将服务器局域网 IP 固定（例如 192.0.2.10），替换下方地址；
+#   2. 下载 caddy.exe 放入 <项目根>\tools\caddy.exe（不提交 Git）；
+#   3. 复制本文件为 <项目根>\tools\Caddyfile 并按实际路径修改日志路径；
+#   4. 确保 dashboard.py 仅监听 127.0.0.1:8770，local_proxy.py 仅监听 127.0.0.1:8899；
+#   5. 运行 deploy\setup_firewall_lan.ps1 仅放行局域网 443 端口；
+#   6. 首次运行 caddy.exe run --config tools\Caddyfile 后，把
+#      %APPDATA%\Caddy\pki\authorities\local\root.crt 分发给 5 位同事双击安装为受信任根证书。
+
+https://192.0.2.10 {
+    tls internal
+
+    # 限制单次请求体上限，防止异常大包打爆内存
+    request_body {
+        max_size 10MB
+    }
+
+    # 反向代理到本机看板（后端只监听回环 127.0.0.1:8770）
+    reverse_proxy 127.0.0.1:8770 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+        transport http {
+            read_timeout 120s
+            write_timeout 120s
+        }
+    }
+
+    # 安全响应头
+    header {
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    log {
+        output file C:\srv\ad-ops\logs\caddy_access.log {
+            roll_size 20mb
+            roll_keep 5
+        }
+    }
+}

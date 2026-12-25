@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微信 LTV 报表 · 多维数据看板</title>
+<link rel="stylesheet" href="/bi-static/date_range_picker.css?v=20261215d">
+<link rel="stylesheet" href="/bi-static/base.css?v=20261215d">
+<link rel="stylesheet" href="/wx-static/theme.css?v=20261215d">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">WX</span>
+    <div>
+      <h1>微信 LTV 报表 · 多维数据看板</h1>
+      <p class="sub">数据源：多维 BI LTV报表-微信（/dyreport/DYWX） · 主数据动态同步 · 成熟样本加权倍率</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="status" id="status" data-state="idle">
+      <i class="dot"></i><span id="statusText">等待连接</span>
+    </div>
+    <div class="stamps">
+      <span class="stamp">拉取 <b id="updatedAt">--</b></span>
+      <span class="stamp">BI入库 <b id="biUpdatedAt">--</b></span>
+      <span class="stamp" title="与快手看板共享动态主数据引擎，点击立即刷新将同步最新项目/产品/标签">主数据 <b id="metaBadge">--</b></span>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="autoRefresh" checked>
+      <span class="track"><span class="knob"></span></span>
+      <span class="switch-label">自动刷新 60s</span>
+    </label>
+    <button class="btn primary" id="refreshBtn">立即刷新</button>
+  </div>
+</header>
+
+<section class="filter-panel">
+  <div class="filters time-row">
+    <div class="field">
+      <label>日期</label>
+      <div id="dateRangePicker"></div>
+    </div>
+    <div class="chips" id="quickRanges">
+      <button data-days="1">昨天</button>
+      <button data-days="0">今天</button>
+      <button data-days="7" class="on">近7天</button>
+      <button data-days="14">近14天</button>
+      <button data-days="30">近30天</button>
+      <button data-days="month">本月</button>
+      <button data-days="lastmonth">上月</button>
+      <button data-days="pick-month" title="打开 12 个月宫格，快速选择单月或连续多月（最多 6 个月）">按月 ▾</button>
+    </div>
+  </div>
+  <div class="filters dim-row">
+    <div class="field">
+      <label>媒体渠道</label>
+      <div class="multi-select" id="ms-channel"></div>
+    </div>
+    <div class="field">
+      <label>项目</label>
+      <div class="multi-select" id="ms-project"></div>
+    </div>
+    <div class="field">
+      <label>产品</label>
+      <div class="multi-select" id="ms-product"></div>
+    </div>
+    <div class="field">
+      <label>标签</label>
+      <div class="multi-select" id="ms-tag"></div>
+    </div>
+    <div class="field grow">
+      <input type="search" id="keywordInput" placeholder="快捷搜索：应用 / 产品 / 项目 / 媒体渠道（实时联动图表）">
+    </div>
+    <button type="button" class="btn ghost" id="advToggleBtn">
+      更多筛选 <span class="badge" id="advBadge" hidden>0</span> <i>▾</i>
+    </button>
+    <button type="button" class="btn primary" id="queryBtn">查询</button>
+  </div>
+
+  <div class="filters adv-row" id="advFilters" hidden>
+    <div class="field">
+      <label>微信应用</label>
+      <div class="multi-select wide" id="ms-app"></div>
+    </div>
+    <div class="field">
+      <label>合作研发</label>
+      <div class="multi-select" id="ms-company"></div>
+    </div>
+    <div class="field">
+      <label>发行方式</label>
+      <div class="multi-select" id="ms-issue"></div>
+    </div>
+    <div class="field">
+      <label>上架主体</label>
+      <div class="multi-select" id="ms-gameMain"></div>
+    </div>
+  </div>
+
+  <div class="sel-chips" id="activeChips" hidden></div>
+</section>
+
+<section class="kpis" id="kpis">
+  <div class="kpi kpi-accent">
+    <span class="kpi-label">总消耗</span>
+    <span class="kpi-value" id="kpiCost">--</span>
+    <span class="kpi-foot" id="kpiCostFoot">&nbsp;</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">首日变现</span>
+    <span class="kpi-value" id="kpiActiveIncome">--</span>
+    <span class="kpi-foot" id="kpiActiveIncomeFoot">首日ROI --</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">当天流量主收入</span>
+    <span class="kpi-value" id="kpiAdIncome">--</span>
+    <span class="kpi-foot" id="kpiAdIncomeFoot">&nbsp;</span>
+  </div>
+  <div class="kpi" title="广告金占比统一口径：广告金 ÷ 当天流量主收入">
+    <span class="kpi-label">广告金 <i class="qmark">?</i></span>
+    <span class="kpi-value" id="kpiRewardIncome">--</span>
+    <span class="kpi-foot" id="kpiRewardFoot">占流量主 --</span>
+  </div>
+  <div class="kpi" id="kpiProfitCard" title="微信利润公式：0.9 × 广告金 + 当天流量主收入 - 消耗">
+    <span class="kpi-label">总利润 <i class="qmark">?</i></span>
+    <div class="kpi-val-row">
+      <span class="kpi-value" id="kpiProfit">--</span>
+      <span class="kpi-pill-warn" id="kpiUnsettledTag" hidden>含今日未结算</span>
+    </div>
+    <span class="kpi-foot" id="kpiProfitFoot">&nbsp;</span>
+  </div>
+  <div class="kpi" id="kpiRoiCard">
+    <span class="kpi-label">最新累计ROI</span>
+    <div class="kpi-val-row">
+      <span class="kpi-value" id="kpiLatestRoi">--</span>
+      <span class="kpi-delta" id="kpiRoiLift" hidden></span>
+    </div>
+    <span class="kpi-foot" id="kpiRoiFoot">首日ROI -- · 期望 --</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">当前增长倍率</span>
+    <span class="kpi-value" id="kpiMult">--</span>
+    <span class="kpi-foot" id="kpiMultFoot">激活 -- · 成本 --</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">次留 / 七留</span>
+    <span class="kpi-value" id="kpiRet">--</span>
+    <span class="kpi-foot" id="kpiRetFoot">时长 -- · 激励 --</span>
+  </div>
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <div>
+      <h2>全口径消耗与 LTV 爬坡趋势</h2>
+      <p class="hint" id="mainHint">柱＝消耗（元） · 虚线＝首日ROI（D1） · 实线＝截至今日最新累计ROI · <b>点击任意一天柱子</b>查看该日至今日的逐日增长倍率曲线</p>
+    </div>
+    <div class="legend">
+      <span class="gran-seg" id="chartGranSeg" hidden>
+        <button type="button" data-gran="day" class="on">按日</button>
+        <button type="button" data-gran="month">按月</button>
+      </span>
+      <span><i class="sw bar"></i>消耗</span>
+      <span><i class="sw line-d0"></i>首日ROI</span>
+      <span><i class="sw line-ltv"></i>最新累计ROI</span>
+      <button class="btn ghost mini" id="toggleMain">收起图表</button>
+    </div>
+  </header>
+  <div class="main-grid" id="mainWrap">
+    <div class="chart-wrap tall"><canvas id="mainChart"></canvas></div>
+    <div class="pie-col">
+      <div class="pie-box">
+        <div class="pie-title">
+          <span>业务消耗占比</span>
+          <select id="pieDimSel" class="mini-sel" title="切换业务维度分布">
+            <option value="project">按项目</option>
+            <option value="channel">按媒体渠道</option>
+            <option value="product">按产品</option>
+            <option value="company">按合作研发</option>
+            <option value="issue">按发行方式</option>
+            <option value="game_main">按上架主体</option>
+          </select>
+        </div>
+        <div class="pie-body">
+          <div class="pie-canvas"><canvas id="pieLeft"></canvas></div>
+          <ul class="pie-legend" id="legendLeft"></ul>
+        </div>
+      </div>
+      <div class="pie-box">
+        <div class="pie-title">
+          <span>标签 / 渠道分布</span>
+          <select id="tagGroupSel" class="mini-sel" title="按标签分组或媒体渠道查看占比"></select>
+        </div>
+        <div class="pie-body">
+          <div class="pie-canvas"><canvas id="pieRight"></canvas></div>
+          <ul class="pie-legend" id="legendRight"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card apps-card">
+  <header class="card-head cards-head">
+    <div class="view-left">
+      <div class="group-tabs" id="groupTabs" role="tablist">
+        <button type="button" data-group="app" class="on">按应用</button>
+        <button type="button" data-group="project">按项目</button>
+        <button type="button" data-group="product">按产品</button>
+        <button type="button" data-group="channel">按媒体渠道</button>
+        <button type="button" data-group="tag_group">按标签组</button>
+        <button type="button" data-group="company">按研发</button>
+        <button type="button" data-group="issue">按发行</button>
+        <button type="button" data-group="month">按月份</button>
+      </div>
+      <p class="hint" id="listHint">共 <b id="rowCount">0</b> 项 · 默认展开核心指标卡片，点击卡片内按钮可二次展开 LTV 混合趋势图与渠道/应用明细</p>
+    </div>
+    <div class="head-tools">
+      <span class="sort-label">排序</span>
+      <select id="sortSel">
+        <option value="total_cost">按消耗</option>
+        <option value="total_ad_income">按流量主收入</option>
+        <option value="total_reward_income">按广告金</option>
+        <option value="profit">按利润</option>
+        <option value="roi0_val">按首日ROI</option>
+        <option value="latest_roi_val">按最新累计ROI</option>
+        <option value="latest_mult">按增长倍率</option>
+        <option value="total_active">按激活数</option>
+        <option value="s2">按次留</option>
+        <option value="name">按名称</option>
+      </select>
+      <select id="pageSize">
+        <option value="20" selected>20 条/页</option>
+        <option value="50">50 条/页</option>
+        <option value="100">100 条/页</option>
+      </select>
+      <button type="button" class="btn ghost mini" id="exportCsvBtn" title="导出当前筛选与排序下的全部分组数据（Excel UTF-8 CSV）">导出 CSV</button>
+      <button type="button" class="btn ghost mini" id="expandAll">全部展开</button>
+      <button type="button" class="btn ghost mini" id="collapseAll">全部收起</button>
+    </div>
+  </header>
+
+  <div id="dataContainer"></div>
+  <div class="pager" id="dataPager" hidden></div>
+</section>
+
+<footer class="foot">
+  每 60 秒自动轮询并共享 BI 主数据 · 利润＝0.9×广告金＋流量主收入－消耗 · 广告金占比＝广告金÷流量主收入 · 多日倍率按成熟样本对齐分母
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<div class="ltv-pop" id="ltvPop" hidden>
+  <div class="ltv-head">
+    <b id="ltvTitle">--</b>
+    <span id="ltvDay"></span>
+    <span class="ltv-badge" id="ltvBadge" hidden></span>
+    <button class="ltv-close" id="ltvClose" aria-label="关闭">×</button>
+  </div>
+  <div class="ltv-sub" id="ltvSub"></div>
+  <div class="ltv-spark" id="ltvSpark"></div>
+  <div class="ltv-milestones" id="ltvMilestones"></div>
+  <div class="ltv-body" id="ltvBody"></div>
+  <div class="ltv-foot" id="ltvFoot"></div>
+</div>
+
+<script src="/bi-static/vendor/chart.umd.min.js?v=20261215d"></script>
+<script src="/bi-static/ui_core.js?v=20261215d"></script>
+<script src="/bi-static/date_range_picker.js?v=20261215d"></script>
+<script src="/wx-static/app.js?v=20261215d"></script>
+</body>
+</html>

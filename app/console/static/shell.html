@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>运营控制台</title>
+<link rel="stylesheet" href="/console-static/console.css?v=init">
+<style>
+  :root{
+    --ks:#409eff; --wx:#07c160;
+  }
+  html,body{height:100%;margin:0;overflow:hidden}
+  .shell{display:flex;height:100vh}
+
+  /* ---------- 左侧导航 ---------- */
+  .rail{
+    width:214px;flex:none;display:flex;flex-direction:column;
+    background:linear-gradient(180deg,#222c37,#192029 72%);
+    border-right:1px solid var(--line);position:relative;z-index:20;
+    transition:width .18s ease;
+  }
+  .brand{
+    padding:15px 14px 13px 16px;border-bottom:1px solid var(--line2);
+    display:flex;align-items:center;gap:10px;min-height:60px;
+  }
+  .brand-mark{
+    width:30px;height:30px;border-radius:8px;flex:none;
+    background:linear-gradient(135deg,var(--amber),#d98a12);color:#1a1306;
+    display:grid;place-items:center;font-weight:800;font-size:12px;letter-spacing:.3px;
+    box-shadow:0 3px 10px rgba(240,169,46,.28);
+  }
+  .brand-txt{min-width:0;flex:1 1 auto;overflow:hidden}
+  .brand h1{margin:0;font-size:14.5px;font-weight:650;letter-spacing:.4px;white-space:nowrap}
+  .brand .sub{margin-top:2px;font-size:10px;color:var(--dim2);letter-spacing:1.1px;text-transform:uppercase;white-space:nowrap}
+  .rail-toggle{
+    appearance:none;border:1px solid transparent;background:transparent;color:var(--dim2);
+    width:26px;height:26px;border-radius:7px;cursor:pointer;flex:none;
+    display:grid;place-items:center;font-size:13px;transition:.15s;
+  }
+  .rail-toggle:hover{background:var(--panel2);border-color:var(--line2);color:var(--fg)}
+
+  .nav{padding:10px 9px;display:flex;flex-direction:column;gap:5px;flex:1 1 auto;overflow-y:auto;overflow-x:hidden}
+  .nav button{
+    appearance:none;border:1px solid transparent;background:transparent;color:var(--dim);
+    text-align:left;padding:9px 11px;border-radius:9px;cursor:pointer;
+    display:flex;align-items:center;gap:10px;transition:.16s;font:inherit;width:100%;
+  }
+  .nav button:hover{background:rgba(255,255,255,.05);color:var(--fg)}
+  .nav button.sel{
+    background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber2);
+    box-shadow:inset 2px 0 0 var(--amber);
+  }
+  .nav button svg{width:17px;height:17px;flex:none;opacity:.92}
+  .nav .txt{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;overflow:hidden}
+  .nav .txt b{font-size:12.5px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+  .nav .txt span{font-size:10.5px;color:var(--dim2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav button.sel .txt span{color:#d2ab60}
+
+  /* ---------- 数据看板二级下拉菜单 ---------- */
+  .nav-group{display:flex;flex-direction:column;position:relative}
+  .nav-parent .chev{
+    margin-left:auto;font-size:11px;color:var(--dim2);line-height:1;
+    transition:transform .18s ease,color .16s ease;flex:none;
+  }
+  .nav-group.open .nav-parent .chev{transform:rotate(180deg);color:var(--fg)}
+  .nav-parent.has-active{
+    background:rgba(240,169,46,.10);border-color:rgba(240,169,46,.30);color:var(--amber2);
+  }
+  .nav-parent.has-active .txt span{color:#d2ab60}
+  .nav-parent.has-active .chev{color:var(--amber2)}
+
+  .nav-sub{
+    display:none;flex-direction:column;gap:4px;
+    margin:4px 0 2px 15px;padding:2px 0 2px 10px;
+    border-left:1px solid var(--line2);
+  }
+  .nav-group.open .nav-sub{display:flex}
+  .nav .sub-item{padding:7px 10px;border-radius:8px;gap:8px}
+  .nav .sub-item .plat-dot{
+    width:7px;height:7px;border-radius:50%;flex:none;
+    box-shadow:0 0 0 2px rgba(255,255,255,.08);
+  }
+  .nav .sub-item .plat-dot.ks{background:var(--ks)}
+  .nav .sub-item .plat-dot.wx{background:var(--wx)}
+  .nav .sub-item .sub-txt{display:flex;flex-direction:column;min-width:0}
+  .nav .sub-item .sub-txt b{font-size:12px;font-weight:600;line-height:1.3}
+  .nav .sub-item .sub-txt span{font-size:10px;color:var(--dim2);margin-top:1px;white-space:nowrap}
+  .nav .sub-item.sel .sub-txt span{color:#d2ab60}
+
+  .rail-foot{
+    padding:12px 14px 14px;border-top:1px solid var(--line2);
+    font-size:11px;color:var(--dim2);line-height:1.7;
+  }
+  .rail-foot .u-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+  .rail-foot b{color:var(--fg);font-weight:600}
+  .rail-foot .u-role{
+    font-size:10px;padding:1px 6px;border-radius:99px;
+    background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber2);
+  }
+  .rail-foot .u-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .rail-foot a{color:var(--dim);text-decoration:none;transition:.14s}
+  .rail-foot a:hover{color:var(--amber2)}
+  .rail-foot .kbd-tip{
+    margin-top:7px;padding-top:7px;border-top:1px dashed var(--line2);
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+    font-size:10.5px;color:var(--dim2);
+  }
+  .kbd{
+    display:inline-block;padding:0 5px;border-radius:4px;background:var(--ink);
+    border:1px solid var(--line2);font-family:Consolas,monospace;font-size:10px;color:var(--dim);
+  }
+
+  /* ---------- 侧栏折叠态（62px 窄图标栏，为宽表释放 ~152px 视野） ---------- */
+  .shell.collapsed .rail{width:62px}
+  .shell.collapsed .brand{padding:14px 8px;justify-content:center;flex-direction:column;gap:6px}
+  .shell.collapsed .brand-txt{display:none}
+  .shell.collapsed .rail-toggle{transform:rotate(180deg)}
+  .shell.collapsed .nav{padding:10px 7px;overflow:visible}
+  .shell.collapsed .nav > button,
+  .shell.collapsed .nav .nav-parent{justify-content:center;padding:10px 0}
+  .shell.collapsed .nav .txt,
+  .shell.collapsed .nav-parent .chev{display:none}
+  .shell.collapsed .nav-sub{
+    position:absolute;left:calc(100% + 8px);top:0;min-width:176px;
+    margin:0;padding:6px;border:1px solid var(--line);border-radius:10px;
+    background:#222c37;box-shadow:0 14px 32px rgba(0,0,0,.48);z-index:50;
+  }
+  .shell.collapsed .rail-foot{padding:10px 6px;text-align:center}
+  .shell.collapsed .rail-foot .u-line,
+  .shell.collapsed .rail-foot .kbd-tip{display:none}
+  .shell.collapsed .rail-foot .u-acts{flex-direction:column;gap:6px}
+  .shell.collapsed .rail-foot .u-acts .sep{display:none}
+  .shell.collapsed .rail-foot #openNew{display:none}
+
+  /* ---------- 内容区 ---------- */
+  .stage{flex:1 1 auto;min-width:0;background:var(--ink);display:flex;flex-direction:column;position:relative}
+  .stage-progress{
+    position:absolute;top:0;left:0;right:0;height:2.5px;z-index:30;pointer-events:none;
+    background:linear-gradient(90deg,transparent,var(--amber),var(--amber2),transparent);
+    background-size:200% 100%;opacity:0;transition:opacity .18s;
+  }
+  .stage-progress.loading{opacity:1;animation:stageSweep 1.1s linear infinite}
+  @keyframes stageSweep{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+  .frame-stage{position:relative;flex:1 1 auto;min-height:0;background:var(--ink)}
+  .stage-frame{
+    position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:var(--ink);
+    visibility:hidden;pointer-events:none;z-index:0;
+  }
+  .stage-frame.active{visibility:visible;pointer-events:auto;z-index:2}
+
+  /* ---------- 新版本检测顶部横幅 ---------- */
+  .update-bar{
+    display:none;align-items:center;justify-content:center;gap:12px;
+    padding:8px 16px;background:linear-gradient(90deg,#4a3610,#3a2c10);
+    border-bottom:1px solid var(--amber);color:var(--fg);font-size:12.5px;flex:none;
+  }
+  .update-bar.show{display:flex}
+  .update-bar b{color:var(--amber2)}
+  .update-bar button.upd-go{
+    appearance:none;border:0;background:var(--amber);color:#181c22;font-weight:600;
+    padding:4px 12px;border-radius:6px;cursor:pointer;font-size:12px;
+  }
+  .update-bar button.upd-go:hover{background:var(--amber2)}
+  .update-bar button.upd-close{
+    appearance:none;border:0;background:transparent;color:var(--dim2);
+    cursor:pointer;font-size:15px;line-height:1;padding:2px 6px;
+  }
+  .update-bar button.upd-close:hover{color:var(--fg)}
+
+  @media(max-width:900px){
+    .shell{flex-direction:column}
+    .shell.collapsed .rail,.rail{width:100%;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--line)}
+    .shell.collapsed .brand,.brand{padding:10px 14px;border-bottom:0;flex:none;min-height:auto;flex-direction:row}
+    .brand-txt{display:block!important}
+    .brand .sub,.rail-toggle{display:none}
+    .nav,.shell.collapsed .nav{flex-direction:row;padding:8px;flex:1 1 auto;justify-content:flex-end;gap:6px;overflow:visible}
+    .nav button,.shell.collapsed .nav > button,.shell.collapsed .nav .nav-parent{padding:8px 10px;width:auto;justify-content:flex-start}
+    .nav .txt,.shell.collapsed .nav .txt{display:flex}
+    .nav .txt span{display:none}
+    .nav-group{position:relative}
+    .nav-sub,.shell.collapsed .nav-sub{
+      position:absolute;top:calc(100% + 6px);right:0;left:auto;min-width:176px;
+      margin:0;padding:6px;border:1px solid var(--line);border-radius:10px;
+      background:#222c37;box-shadow:0 14px 30px rgba(0,0,0,.44);z-index:40;
+    }
+    .nav .sub-item{width:100%;padding:8px 10px}
+    .nav .sub-item .sub-txt span{display:block}
+    .rail-foot{display:none}
+    .stage{min-height:0}
+  }
+</style>
+</head>
+<body>
+<div class="shell" id="shellRoot">
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">OP</div>
+      <div class="brand-txt">
+        <h1>运营控制台</h1>
+        <div class="sub">Operations Console</div>
+      </div>
+      <button type="button" class="rail-toggle" id="railToggle" title="折叠 / 展开侧栏" aria-label="折叠或展开侧栏">◂</button>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-view="guarantee" type="button" title="保底消耗看板（Alt+1）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg>
+        <span class="txt"><b>保底消耗看板</b><span>自动保底 / 批量 / 规则中心</span></span>
+      </button>
+
+      <div class="nav-group" id="navDataGroup">
+        <button class="nav-parent" id="navDataParent" type="button" aria-expanded="false"
+                title="数据看板（展开 / 直达上次看板）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>
+          <span class="txt"><b>数据看板</b><span>快手 / 微信多维报表</span></span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+        <div class="nav-sub" id="navDataSub">
+          <button class="sub-item" data-view="data" type="button" title="快手媒体报表（Alt+2）">
+            <i class="plat-dot ks"></i>
+            <span class="sub-txt"><b>快手</b><span>媒体报表 / 60天 LTV</span></span>
+          </button>
+          <button class="sub-item" data-view="data_wx" type="button" title="微信 LTV 报表（Alt+6）">
+            <i class="plat-dot wx"></i>
+            <span class="sub-txt"><b>微信</b><span>LTV 报表 / 增长倍率</span></span>
+          </button>
+        </div>
+      </div>
+
+      <button data-view="transfer" type="button" title="转账中心（Alt+3）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13"/><path d="M14 4l3 3-3 3"/><path d="M20 17H7"/><path d="M10 14l-3 3 3 3"/></svg>
+        <span class="txt"><b>转账中心</b><span>队列执行 / 候选 / 外部账户平台</span></span>
+      </button>
+      <button data-view="audit" id="navAudit" type="button" title="审计日志（Alt+4）" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span class="txt"><b>审计日志</b><span>操作留痕 / 变更对比</span></span>
+      </button>
+      <button data-view="admin" id="navAdmin" type="button" title="成员与权限（Alt+5）" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="txt"><b>成员与权限</b><span>账号 / RBAC 角色</span></span>
+      </button>
+    </nav>
+    <div class="rail-foot">
+      <div id="userBox">
+        <div class="u-line"><b id="userName">加载中…</b><span class="u-role" id="userRole" style="display:none"></span></div>
+        <div class="u-acts">
+          <a href="javascript:void(0)" id="chgPwdLink" title="修改登录密码">改密</a>
+          <span class="sep">·</span>
+          <a href="javascript:void(0)" id="logoutLink" title="退出当前登录">退出</a>
+        </div>
+      </div>
+      <div class="kbd-tip">
+        <a id="openNew" href="/guarantee" target="_blank" rel="noopener">新窗口打开 ↗</a>
+        <span title="Alt+1 保底 · Alt+2 快手 · Alt+3 转账 · Alt+4 审计 · Alt+5 成员 · Alt+6 微信"><span class="kbd">Alt</span>+<span class="kbd">1~6</span></span>
+      </div>
+    </div>
+  </aside>
+  <main class="stage">
+    <div class="stage-progress" id="stageProgress"></div>
+    <div class="update-bar" id="updateBar" role="status" aria-live="polite">
+      <span>控制台已发布<b>新版本</b>，当前页面可能不是最新</span>
+      <button type="button" class="upd-go" id="updateReloadBtn">立即刷新</button>
+      <button type="button" class="upd-close" id="updateCloseBtn" title="稍后刷新">×</button>
+    </div>
+    <div class="frame-stage" id="frameStage">
+      <iframe id="frameMain" class="stage-frame active" data-active="1" title="看板内容" src="about:blank"></iframe>
+    </div>
+  </main>
+</div>
+
+<script src="/console-static/console_ui.js?v=init"></script>
+<script>
+(() => {
+  const VIEWS = {
+    guarantee: {url: '/guarantee', title: '保底消耗看板', keepAlive: false},
+    data:      {url: '/data',      title: '快手数据看板', keepAlive: true,  group: 'data'},
+    data_wx:   {url: '/wx-ltv',    title: '微信 LTV 看板', keepAlive: true, group: 'data'},
+    transfer:  {url: '/transfer',  title: '转账中心',     keepAlive: false},
+    audit:     {url: '/audit',     title: '审计日志',     keepAlive: false},
+    admin:     {url: '/admin',     title: '成员与权限',   keepAlive: false},
+  };
+  const VIEW_ALIASES = {
+    wx: 'data_wx', 'wx-ltv': 'data_wx', wx_ltv: 'data_wx', 'data-wx': 'data_wx', ks: 'data',
+  };
+
+  function normView(raw) {
+    if (!raw) return '';
+    const v = VIEW_ALIASES[raw] || raw;
+    return VIEWS[v] ? v : '';
+  }
+
+  const shellRoot = document.getElementById('shellRoot');
+  const railToggle = document.getElementById('railToggle');
+  const stageProgress = document.getElementById('stageProgress');
+  const frameStage = document.getElementById('frameStage');
+  const frameMain = document.getElementById('frameMain');
+  const keepAliveFrames = new Map();
+  const openNew = document.getElementById('openNew');
+  const viewButtons = [...document.querySelectorAll('#nav button[data-view]')];
+  const navDataGroup = document.getElementById('navDataGroup');
+  const navDataParent = document.getElementById('navDataParent');
+  const params = new URLSearchParams(location.search);
+  const initialTab = params.get('tab') || '';
+  const isCompact = () => window.matchMedia('(max-width: 900px)').matches;
+  const isRailCollapsed = () => shellRoot.classList.contains('collapsed') && !isCompact();
+
+  let firstLoad = true;
+  let canViewDashboard = true;
+  let view = normView(params.get('view')) || normView(localStorage.getItem('ui.view')) || 'guarantee';
+  let lastDataView = normView(localStorage.getItem('ui.lastDataView'));
+  if (!lastDataView || VIEWS[lastDataView].group !== 'data') lastDataView = 'data';
+
+  let progTimer = null;
+  function showLoading(on) {
+    clearTimeout(progTimer);
+    if (on) {
+      stageProgress.classList.add('loading');
+      progTimer = setTimeout(() => stageProgress.classList.remove('loading'), 6000);
+    } else {
+      stageProgress.classList.remove('loading');
+    }
+  }
+  frameMain.addEventListener('load', () => showLoading(false));
+
+  if (localStorage.getItem('ui.railCollapsed') === '1') {
+    shellRoot.classList.add('collapsed');
+  }
+  railToggle.addEventListener('click', () => {
+    const next = !shellRoot.classList.contains('collapsed');
+    shellRoot.classList.toggle('collapsed', next);
+    localStorage.setItem('ui.railCollapsed', next ? '1' : '0');
+    if (next) setDataMenuOpen(false);
+    setTimeout(() => {
+      const act = frameStage.querySelector('.stage-frame.active');
+      if (act) { try { act.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} }
+    }, 200);
+  });
+
+  function setDataMenuOpen(open) {
+    navDataGroup.classList.toggle('open', !!open);
+    navDataParent.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function ensureKeepAliveFrame(viewName, src) {
+    let el = keepAliveFrames.get(viewName);
+    let created = false;
+    if (!el) {
+      el = document.createElement('iframe');
+      el.className = 'stage-frame';
+      el.dataset.viewFrame = viewName;
+      el.dataset.active = '0';
+      el.title = VIEWS[viewName].title;
+      el.addEventListener('load', () => showLoading(false));
+      showLoading(true);
+      el.src = src;
+      frameStage.appendChild(el);
+      keepAliveFrames.set(viewName, el);
+      created = true;
+    }
+    return { el, created };
+  }
+
+  function activateFrame(targetEl, notifyResize) {
+    const all = frameStage.querySelectorAll('.stage-frame');
+    all.forEach((f) => {
+      const isActive = f === targetEl;
+      f.classList.toggle('active', isActive);
+      f.dataset.active = isActive ? '1' : '0';
+    });
+    if (notifyResize) {
+      try { targetEl.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {}
+    }
+  }
+
+  function apply(viewName, replace) {
+    const targetView = normView(viewName) || 'guarantee';
+    view = targetView;
+    const cfg = VIEWS[targetView];
+    let src = cfg.url;
+    if (targetView === 'guarantee' && initialTab && firstLoad) {
+      src += '?tab=' + encodeURIComponent(initialTab);
+    }
+
+    if (cfg.keepAlive) {
+      const { el, created } = ensureKeepAliveFrame(targetView, src);
+      activateFrame(el, !created);
+    } else {
+      if (frameMain.getAttribute('src') !== src) {
+        showLoading(true);
+        frameMain.src = src;
+      }
+      activateFrame(frameMain, false);
+    }
+
+    if (openNew) openNew.href = src;
+
+    const inData = cfg.group === 'data';
+    if (inData) {
+      lastDataView = targetView;
+      localStorage.setItem('ui.lastDataView', targetView);
+      if (!isCompact() && !isRailCollapsed()) setDataMenuOpen(true);
+      else setDataMenuOpen(false);
+    } else if (isCompact() || isRailCollapsed()) {
+      setDataMenuOpen(false);
+    }
+
+    viewButtons.forEach((b) => b.classList.toggle('sel', b.dataset.view === targetView));
+    navDataParent.classList.toggle('has-active', inData);
+
+    localStorage.setItem('ui.view', targetView);
+    document.title = cfg.title + ' · 运营控制台';
+    if (replace) {
+      const q = '?view=' + targetView
+        + (targetView === 'guarantee' && initialTab && firstLoad
+            ? '&tab=' + encodeURIComponent(initialTab) : '');
+      history.replaceState(null, '', q);
+    }
+    firstLoad = false;
+  }
+
+  viewButtons.forEach((b) => b.addEventListener('click', () => apply(b.dataset.view, true)));
+
+  navDataParent.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isCompact() || isRailCollapsed()) {
+      setDataMenuOpen(!navDataGroup.classList.contains('open'));
+      return;
+    }
+    const inData = VIEWS[view] && VIEWS[view].group === 'data';
+    if (!inData) {
+      setDataMenuOpen(true);
+      apply(lastDataView, true);
+    } else {
+      setDataMenuOpen(!navDataGroup.classList.contains('open'));
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if ((isCompact() || isRailCollapsed()) && navDataGroup.classList.contains('open') && !navDataGroup.contains(e.target)) {
+      setDataMenuOpen(false);
+    }
+  });
+
+  window.addEventListener('popstate', () => {
+    const v = normView(new URLSearchParams(location.search).get('view'));
+    if (v && v !== view) apply(v, false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === '1') { e.preventDefault(); apply('guarantee', true); }
+    if (e.key === '2' && canViewDashboard) { e.preventDefault(); apply('data', true); }
+    if (e.key === '3') { e.preventDefault(); apply('transfer', true); }
+    if (e.key === '4' && document.getElementById('navAudit').style.display !== 'none') {
+      e.preventDefault(); apply('audit', true);
+    }
+    if (e.key === '5' && document.getElementById('navAdmin').style.display !== 'none') {
+      e.preventDefault(); apply('admin', true);
+    }
+    if (e.key === '6' && canViewDashboard) { e.preventDefault(); apply('data_wx', true); }
+  });
+
+  async function initUser() {
+    try {
+      const r = await fetch('/api/auth/me', { cache: 'no-store' });
+      if (r.status === 401) { location.replace('/login'); return; }
+      const d = await r.json();
+      const u = d.user || {};
+      const perms = new Set(u.perms || []);
+      document.getElementById('userName').textContent = u.display_name || u.username || '';
+      const roleEl = document.getElementById('userRole');
+      if (u.role_label) { roleEl.textContent = u.role_label; roleEl.style.display = 'inline-block'; }
+      canViewDashboard = perms.has('dashboard.view');
+      if (!canViewDashboard) {
+        navDataGroup.style.display = 'none';
+        if (VIEWS[view] && VIEWS[view].group === 'data') view = 'guarantee';
+      }
+      if (perms.has('audit.view')) document.getElementById('navAudit').style.display = 'flex';
+      if (perms.has('admin.users.manage')) document.getElementById('navAdmin').style.display = 'flex';
+      if (view === 'audit' && !perms.has('audit.view')) view = 'guarantee';
+      if (view === 'admin' && !perms.has('admin.users.manage')) view = 'guarantee';
+    } catch (e) {}
+    apply(view, !params.get('view'));
+  }
+
+  document.getElementById('logoutLink').addEventListener('click', async () => {
+    const ok = await ConsoleUI.confirmDialog({
+      title: '退出登录',
+      message: '确认退出当前账号并返回登录页？',
+      confirmText: '退出登录',
+    });
+    if (!ok) return;
+    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+    location.replace('/login');
+  });
+
+  document.getElementById('chgPwdLink').addEventListener('click', async () => {
+    const res = await ConsoleUI.passwordDialog({
+      title: '修改登录密码',
+      subtitle: '密码全程密文输入，修改后立即生效。',
+      requireOld: true,
+      confirmText: '确认修改',
+    });
+    if (!res) return;
+    try {
+      const r = await fetch('/api/auth/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ old_password: res.oldPassword, new_password: res.newPassword }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+      ConsoleUI.toast('密码修改成功', 'ok');
+    } catch (err) {
+      ConsoleUI.toast('修改失败：' + err.message, 'err');
+    }
+  });
+
+  // ---------------- 新版本静默检测与顶部一键刷新横幅 ----------------
+  let currentBuildVersion = null;
+  let lastVersionCheckAt = 0;
+  let updateDismissed = false;
+  const updateBar = document.getElementById('updateBar');
+  const updateReloadBtn = document.getElementById('updateReloadBtn');
+  const updateCloseBtn = document.getElementById('updateCloseBtn');
+
+  async function checkBuildVersion(force) {
+    if (document.hidden && !force) return;
+    const now = Date.now();
+    if (!force && now - lastVersionCheckAt < 15000) return;
+    lastVersionCheckAt = now;
+    try {
+      const r = await fetch('/healthz', { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const ver = (d && d.version) ? String(d.version) : '';
+      if (!ver) return;
+      if (currentBuildVersion === null) { currentBuildVersion = ver; return; }
+      if (ver !== currentBuildVersion && !updateDismissed && updateBar) {
+        updateBar.classList.add('show');
+      }
+    } catch (e) {}
+  }
+
+  if (updateReloadBtn) updateReloadBtn.addEventListener('click', () => location.reload());
+  if (updateCloseBtn) {
+    updateCloseBtn.addEventListener('click', () => {
+      updateDismissed = true;
+      if (updateBar) updateBar.classList.remove('show');
+    });
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkBuildVersion(false); });
+  setInterval(() => checkBuildVersion(false), 60000);
+
+  initUser();
+  checkBuildVersion(true);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+/* 微信 LTV 报表专属绿色主题与列布局（公共基础样式由 /bi-static/base.css 提供） */
+:root {
+  --wx: #07c160;
+  --wx-dark: #059652;
+  --wx-soft: #eefaf4;
+
+  --accent: #07c160;
+  --accent-dark: #059652;
+  --accent-soft: #eefaf4;
+  --accent-border: #a7dfc0;
+  --accent-ring: rgba(7, 193, 96, .12);
+  --accent-pill-bg: #eefaf4;
+  --accent-pill-border: rgba(7, 193, 96, .5);
+  --accent-shadow: rgba(7, 193, 96, .26);
+  --logo-grad: linear-gradient(135deg, #10d26e, #059652);
+  --bar-grad: linear-gradient(90deg, #42d488, #07c160);
+  --sum-bg: #f3fbf6;
+  --sum-border: #d4f0df;
+  --open-bg: #f6fcf8;
+  --open-border: #d5eedf;
+  --hover-bg: #f2fbf6;
+  --panel-border: #d5ecdf;
+  --chip-bg: #eefaf4;
+  --chip-border: #bfead2;
+
+  --drp-accent: #07c160;
+  --drp-accent-dark: #059652;
+  --drp-accent-soft: #e8f8ef;
+  --drp-accent-border: #a7dfc0;
+  --drp-accent-ring: rgba(7, 193, 96, .14);
+  --drp-accent-shadow: rgba(7, 193, 96, .35);
+}
+
+.kpi-pill-warn {
+  font-size: 10px; padding: 1px 5px; border-radius: 4px;
+  background: #fff7e6; color: #b4690e; border: 1px solid #f7dcab; white-space: nowrap;
+}
+.kpi-pill-warn[hidden] { display: none; }
+
+.legend .sw.line-d0 { height: 0; border-top: 2px dashed var(--orange); border-radius: 0; }
+.legend .sw.line-ltv { height: 2.5px; background: var(--wx); border-radius: 2px; }
+.pie-legend em { color: var(--wx-dark); }
+
+.cards-list { min-width: 960px; }
+.card-grid-row {
+  display: grid;
+  grid-template-columns: 24px minmax(210px, 1.9fr) minmax(120px, 1fr) 110px 100px 94px 102px 116px 76px 64px;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 18px 10px 14px;
+}
+
+.ch-badge { font-size: 10px; font-weight: 500; padding: 0 5px; border-radius: 4px; background: #eef5ff; color: var(--blue-dark); flex: none; line-height: 1.55; }
+.ch-badge.tx { background: var(--wx-soft); color: var(--wx-dark); }
+.roi-pair { display: inline-flex; align-items: baseline; gap: 4px; }
+.roi-pair .d0 { font-size: 11px; color: var(--text-3); font-weight: 400; }
+.roi-pair .arr { font-size: 10px; color: #cbd5e1; }
+.mult-pill { display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 11.5px; font-weight: 600; background: var(--wx-soft); color: var(--wx-dark); }
+.pill-sub { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: #f0f3f7; color: var(--text-2); }
+
+.svg-legend .lg-d0 { width: 12px; height: 0; border-top: 2px dashed var(--orange); }
+.svg-legend .lg-ltv { width: 12px; height: 2.5px; background: var(--wx); border-radius: 2px; }
+.svg-host { min-height: 220px; }
+
+/* 升级版微信 D1~D30 增长倍率浮窗 */
+.ltv-pop { width: 390px; border-radius: 11px; padding: 12px 14px 11px; }
+.ltv-head b { font-size: 13.5px; }
+.ltv-badge { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--wx-soft); color: var(--wx-dark); }
+.ltv-badge[hidden] { display: none; }
+.ltv-spark { margin-bottom: 8px; border: 1px solid var(--line-soft); border-radius: 6px; background: #fafcff; padding: 4px 6px; }
+.ltv-milestones { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.ms-chip {
+  flex: 1 1 54px; background: #f6faf8; border: 1px solid #d9efe3; border-radius: 6px;
+  padding: 4px 6px; display: flex; flex-direction: column; align-items: center; font-variant-numeric: tabular-nums;
+}
+.ms-chip i { font-style: normal; font-size: 10px; color: var(--text-3); }
+.ms-chip b { font-size: 11.5px; color: var(--text); font-weight: 700; }
+.ms-chip em { font-style: normal; font-size: 10px; color: var(--wx-dark); font-weight: 600; }
+.ltv-body { max-height: 220px; }
+.ltv-row {
+  display: grid; grid-template-columns: 36px 1fr 72px 54px 48px; align-items: center;
+  gap: 6px; padding: 2.5px 0; font-size: 11.5px; font-variant-numeric: tabular-nums;
+}
+.ltv-row i { font-style: normal; color: var(--text-3); }
+.ltv-row.k1 .ltv-bar em { background: var(--orange); }
+.ltv-row .col-amt { text-align: right; color: var(--text-2); }
+.ltv-row .col-roi { text-align: right; font-weight: 600; color: var(--text); }
+.ltv-row .col-mult { text-align: right; font-weight: 600; color: var(--wx-dark); }

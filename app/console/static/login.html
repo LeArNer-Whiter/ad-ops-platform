@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · 运营控制台</title>
+<link rel="stylesheet" href="/console-static/console.css?v=init">
+<style>
+  html,body{height:100%;margin:0}
+  body{
+    background:
+      radial-gradient(680px 380px at 18% 12%, rgba(240,169,46,.12), transparent 68%),
+      radial-gradient(640px 380px at 86% 84%, rgba(56,189,248,.09), transparent 70%),
+      var(--ink);
+    display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .card{
+    width:100%;max-width:416px;background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;padding:28px 26px 24px;
+    box-shadow:0 24px 64px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand-mark{
+    width:38px;height:38px;border-radius:10px;flex:none;
+    background:linear-gradient(135deg,var(--amber),#d98a12);color:#1a1306;
+    display:grid;place-items:center;font-weight:800;font-size:14px;
+    box-shadow:0 4px 14px rgba(240,169,46,.3);
+  }
+  .brand h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.3px}
+  .brand .sub{margin-top:2px;font-size:11px;color:var(--dim2);letter-spacing:1px}
+  .banner{
+    margin-top:16px;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.6;
+    background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber2);display:none;
+  }
+  .form{margin-top:20px;display:flex;flex-direction:column;gap:14px}
+  .form label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--dim)}
+  .form input{
+    background:var(--ink);border:1px solid var(--line);color:var(--fg);
+    padding:10px 12px;border-radius:9px;font:inherit;outline:none;transition:border-color .15s,box-shadow .15s;
+  }
+  .form input:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(240,169,46,.12)}
+  .form .c-pw-wrap input{padding-right:38px}
+  .submit-btn{
+    margin-top:4px;padding:11px 14px;border:0;border-radius:9px;cursor:pointer;
+    background:linear-gradient(135deg,var(--amber),#d98a12);color:#1a1306;
+    font:inherit;font-size:13.5px;font-weight:650;letter-spacing:.5px;transition:.15s;
+  }
+  .submit-btn:hover:not(:disabled){filter:brightness(1.07)}
+  .submit-btn:disabled{opacity:.6;cursor:not-allowed}
+  .msg{min-height:18px;font-size:12px;color:var(--bad);margin-top:2px}
+  .msg.ok{color:var(--ok)}
+  .foot{margin-top:16px;padding-top:14px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--dim2);line-height:1.65}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">OP</div>
+    <div>
+      <h1 id="title">运营控制台</h1>
+      <div class="sub" id="subtitle">OPERATIONS CONSOLE · TEAM ACCESS</div>
+    </div>
+  </div>
+  <div class="banner" id="setupBanner">
+    检测到系统尚未创建管理员账号。请在本机完成首个管理员初始化（初始化完成后该入口将永久关闭，后续成员由管理员在后台创建）。
+  </div>
+  <form class="form" id="form">
+    <label>用户名
+      <input id="username" name="username" autocomplete="username" placeholder="3~32 位字母/数字/下划线" required>
+    </label>
+    <label id="nameWrap" style="display:none">显示姓名（将记录在审计日志与转账记录中）
+      <input id="displayName" name="display_name" placeholder="例如：张三 / 管理员">
+    </label>
+    <label>密码
+      <span class="c-pw-wrap">
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required>
+        <button type="button" class="c-pw-eye" data-eye="password" title="显示/隐藏密码" aria-label="显示/隐藏密码">👁</button>
+      </span>
+    </label>
+    <label id="confirmWrap" style="display:none">确认密码（不少于 8 位）
+      <span class="c-pw-wrap">
+        <input id="password2" name="password2" type="password" autocomplete="new-password" placeholder="再次输入密码">
+        <button type="button" class="c-pw-eye" data-eye="password2" title="显示/隐藏密码" aria-label="显示/隐藏密码">👁</button>
+      </span>
+    </label>
+    <button type="submit" class="submit-btn" id="submitBtn">登录</button>
+    <div class="msg" id="msg"></div>
+  </form>
+  <div class="foot">
+    所有后台写操作与资金调度均受账号权限校验并自动写入本地审计日志。<br>
+    如忘记密码，请联系管理员在「成员与权限」页重置或本机运行 CLI。
+  </div>
+</div>
+
+<script>
+(() => {
+  let setupMode = false;
+  const $ = (id) => document.getElementById(id);
+  const nextUrl = (() => {
+    const n = new URLSearchParams(location.search).get('next') || '/';
+    return (n.startsWith('/') && !n.startsWith('//')) ? n : '/';
+  })();
+
+  function setMsg(text, ok) {
+    const el = $('msg');
+    el.textContent = text || '';
+    el.className = 'msg' + (ok ? ' ok' : '');
+  }
+
+  document.addEventListener('click', (e) => {
+    const eye = e.target.closest('[data-eye]');
+    if (!eye) return;
+    const inp = $(eye.dataset.eye);
+    if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    eye.textContent = show ? '🙈' : '👁';
+  });
+
+  async function init() {
+    try {
+      const r = await fetch('/api/auth/status', { cache: 'no-store' });
+      const d = await r.json();
+      if (d.logged_in) { location.replace(nextUrl); return; }
+      setupMode = !d.initialized;
+      if (setupMode) {
+        $('title').textContent = '首次初始化管理员';
+        $('subtitle').textContent = 'INITIAL ADMIN SETUP';
+        $('setupBanner').style.display = 'block';
+        $('nameWrap').style.display = 'flex';
+        $('confirmWrap').style.display = 'flex';
+        $('username').value = 'admin';
+        $('displayName').value = '管理员';
+        $('password').placeholder = '设置管理员密码（至少 8 位）';
+        $('password').autocomplete = 'new-password';
+        $('submitBtn').textContent = '创建管理员并登录';
+      }
+      $('username').focus();
+    } catch (e) {
+      setMsg('无法连接服务端：' + e.message, false);
+    }
+  }
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setMsg('');
+    const username = $('username').value.trim();
+    const password = $('password').value;
+    if (setupMode) {
+      if (password.length < 8) { setMsg('密码长度不能少于 8 位', false); return; }
+      if (password !== $('password2').value) { setMsg('两次输入的密码不一致', false); return; }
+    }
+    $('submitBtn').disabled = true;
+    try {
+      const url = setupMode ? '/api/auth/setup' : '/api/auth/login';
+      const body = setupMode
+        ? { username, display_name: $('displayName').value.trim() || username, password }
+        : { username, password };
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+      setMsg(setupMode ? '初始化成功，正在进入控制台…' : '登录成功，正在跳转…', true);
+      location.replace(nextUrl);
+    } catch (err) {
+      setMsg(err.message, false);
+      $('submitBtn').disabled = false;
+    }
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>

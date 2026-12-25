@@ -1,0 +1,1455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>转账中心 · 运营控制台</title>
+<link rel="stylesheet" href="/console-static/console.css?v=init">
+<style>
+  html,body{margin:0;height:100%}
+  body{padding:0 0 36px;overflow-y:auto}
+  [hidden]{display:none!important}
+  .topbar{
+    position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:12px 22px;border-bottom:1px solid var(--line);
+    background:rgba(27,34,44,.94);backdrop-filter:blur(12px);
+  }
+  .brand h1{margin:0;font-size:15.5px;font-weight:650;letter-spacing:.4px}
+  .brand .sub{font-size:11px;color:var(--dim2)}
+  .spacer{flex:1 1 auto}
+  main{padding:16px 22px 28px;max-width:1760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .field{display:inline-flex;align-items:center;gap:6px;color:var(--dim2);font-size:12px}
+  input[type=date],input[type=search],input[type=number],select{
+    background:var(--ink);border:1px solid var(--line);color:var(--fg);border-radius:8px;
+    padding:6px 9px;font:inherit;font-size:12.5px;outline:none;transition:.14s;
+  }
+  input:focus,select:focus{border-color:var(--amber);box-shadow:0 0 0 2px rgba(240,169,46,.12)}
+  input[type=search]{width:200px}
+  input[type=number]{width:120px}
+  button{background:var(--panel3);border:1px solid var(--line);color:var(--fg);border-radius:8px;
+    padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer;transition:.15s}
+  button:hover:not(:disabled){border-color:var(--amber);color:var(--amber2)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber2);font-weight:600}
+  button.primary:hover:not(:disabled){background:#4a3813;border-color:var(--amber)}
+  button.danger-btn{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+  button.ok-btn{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+
+  .q-pill{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;
+    border:1px solid var(--line);background:var(--panel);font-size:11.5px;color:var(--dim);
+  }
+  .q-pill.busy{border-color:var(--amber-line);background:var(--amber-bg);color:var(--amber2)}
+
+  .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+  .kpi{
+    background:linear-gradient(165deg,var(--panel2),var(--panel) 70%);
+    border:1px solid var(--line);border-radius:var(--r);padding:12px 15px;
+    box-shadow:var(--shadow-card);
+  }
+  .kpi i{display:block;font-style:normal;color:var(--dim2);font-size:11.5px}
+  .kpi b{display:block;margin-top:5px;font-size:21px;font-weight:650;letter-spacing:.2px;
+         font-family:"Bahnschrift","DIN Alternate",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .kpi.accent b{color:var(--amber2)}
+  .kpi.warn b{color:var(--bad)}
+
+  .auto-strip{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:11px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  }
+  .auto-strip h2{margin:0;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+  .hint{color:var(--dim2);font-size:11.5px;margin-top:2px}
+
+  .tabs{display:flex;gap:3px;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tab{
+    position:relative;border:0;background:transparent;color:var(--dim);font:inherit;font-size:13px;
+    padding:10px 16px;cursor:pointer;border-radius:8px 8px 0 0;white-space:nowrap;
+  }
+  .tab:hover{color:var(--fg);background:var(--panel2)}
+  .tab.sel{color:var(--amber2);font-weight:600}
+  .tab.sel::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:var(--amber);border-radius:2px}
+  .tab .b{
+    display:inline-block;margin-left:7px;padding:0 6px;border-radius:99px;font-size:10.5px;
+    background:var(--panel3);color:var(--dim);border:1px solid var(--line);
+  }
+  .tab.sel .b{background:var(--amber-bg);color:var(--amber2);border-color:var(--amber-line)}
+
+  .pane{display:none}
+  .pane.on{display:block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow-card)}
+  .card-head{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:11px 16px;border-bottom:1px solid var(--line2);background:var(--panel2);
+  }
+  .card-head h2{margin:0;font-size:13.5px;font-weight:600}
+  .flt-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line2);background:rgba(255,255,255,.015)}
+  .table-wrap{overflow:auto;max-height:520px}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;white-space:nowrap}
+  th,td{padding:8px 11px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
+  th{position:sticky;top:0;background:var(--panel3);color:var(--dim);font-weight:600;font-size:11.5px;z-index:1}
+  th.sortable{cursor:pointer;user-select:none}
+  th.sortable:hover,th.sortable.sorted{color:var(--amber2)}
+  th.sortable .arrow{display:inline-block;margin-left:3px;font-size:9px;opacity:.35}
+  th.sortable .arrow::before{content:'↕'}
+  th.sortable.desc .arrow::before{content:'▼'}
+  th.sortable.asc .arrow::before{content:'▲'}
+  th.sortable.sorted .arrow{opacity:1}
+  tbody tr:hover td{background:var(--panel2)}
+  tbody tr.row-sel td{background:rgba(240,169,46,.11)}
+  tbody tr.row-sel:hover td{background:rgba(240,169,46,.16)}
+  tbody tr.row-click{cursor:pointer}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  input[type=checkbox]{accent-color:var(--amber);width:14px;height:14px;cursor:pointer}
+  .tag{display:inline-block;padding:1.5px 8px;border-radius:999px;font-size:11px;border:1px solid;font-weight:600}
+  .st-success{color:var(--ok);border-color:var(--ok-line);background:var(--ok-bg)}
+  .st-failed,.st-unknown{color:var(--bad);border-color:var(--bad-line);background:var(--bad-bg)}
+  .st-pending{color:var(--amber2);border-color:var(--amber-line);background:var(--amber-bg)}
+  .st-proposed{color:var(--info);border-color:var(--info-line);background:var(--info-bg)}
+  .st-skipped{color:var(--dim2);border-color:var(--line);background:var(--panel2)}
+  .src-real{color:var(--ok)}.src-dry{color:var(--info)}.src-manual{color:var(--dim)}
+  .empty{padding:28px;text-align:center;color:var(--dim2)}
+  .status{color:var(--dim2);font-size:11.5px}
+  .status.err{color:var(--bad)}
+
+  /* 吸底悬浮勾选操作条 */
+  .selbar{
+    position:sticky;bottom:12px;z-index:25;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    margin-top:12px;padding:10px 16px;border-radius:10px;
+    background:rgba(46,35,14,.96);border:1px solid var(--amber-line);
+    box-shadow:0 12px 32px rgba(0,0,0,.5);backdrop-filter:blur(10px);
+  }
+  .selbar b{color:var(--amber2)}
+
+  .manual-panel{padding:14px 16px}
+  .manual-grid{display:grid;grid-template-columns:minmax(280px,1fr) 310px;gap:14px;align-items:start;margin-top:12px}
+  .manual-input{display:flex;flex-direction:column;gap:6px;color:var(--dim);font-size:12px}
+  .manual-input textarea{
+    background:var(--ink);border:1px solid var(--line);border-radius:8px;
+    color:var(--fg);font:12.5px/1.6 Consolas,monospace;padding:9px 11px;resize:vertical;min-height:142px;outline:none;
+  }
+  .manual-input textarea:focus{border-color:var(--amber)}
+  .manual-side{display:flex;flex-direction:column;gap:10px;color:var(--dim);font-size:12px}
+  .manual-side label{display:flex;flex-direction:column;gap:5px}
+  .manual-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .manual-preview{margin-top:12px;max-height:260px}
+
+  .mode-tabs{display:inline-flex;padding:2px;background:var(--ink);border:1px solid var(--line);border-radius:9px;gap:2px}
+  .mode-tabs button{border:0;background:transparent;color:var(--dim);padding:5px 12px;border-radius:7px;font-size:12px}
+  .mode-tabs button.on{background:var(--amber-bg);color:var(--amber2);font-weight:600;box-shadow:inset 0 0 0 1px var(--amber-line)}
+
+  .modal-mask{position:fixed;inset:0;background:rgba(9,13,19,.74);backdrop-filter:blur(4px);
+    display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
+  .modal{width:620px;max-width:100%;max-height:88vh;display:flex;flex-direction:column;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-pop);overflow:hidden}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;
+    padding:13px 16px;border-bottom:1px solid var(--line2);background:var(--panel2)}
+  .modal-head h2{margin:0;font-size:14.5px}
+  .modal-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:11px 16px;
+    border-top:1px solid var(--line2);background:var(--panel2)}
+  .modal label{color:var(--dim);font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .custom-list{max-height:230px;overflow:auto;border:1px solid var(--line2);border-radius:9px;background:var(--ink)}
+  .custom-row{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:8px 10px;border-bottom:1px solid var(--line2)}
+  .custom-row:last-child{border-bottom:0}
+  .custom-row .name{min-width:0}
+  .custom-row .name div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modal-summary{display:flex;gap:18px;color:var(--dim);font-size:12.5px}
+  .modal-summary b{color:var(--amber2)}
+  .modal-warn{color:var(--bad);font-size:12px;min-height:18px}
+  .job-panel{background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px 13px;
+    display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .job-panel .err{color:var(--bad)}
+
+  @media(max-width:1180px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:820px){
+    main{padding:12px}
+    .topbar{padding:10px 14px}
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .manual-grid{grid-template-columns:1fr}
+    input[type=search]{width:150px}
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">
+    <h1>转账中心</h1>
+    <div class="sub">真实执行 · dry-run 候选 · 外部账户平台选户 · 手输账户ID</div>
+  </div>
+  <span class="q-pill" id="queueBadge">队列：空闲</span>
+  <span class="spacer"></span>
+  <div class="tools">
+    <label class="field">日期 <input type="date" id="date"></label>
+    <button id="refresh">立即刷新</button>
+    <button class="primary" id="refreshTouniu">刷新外部账户平台</button>
+  </div>
+</div>
+
+<main>
+  <section class="kpis">
+    <div class="kpi"><i>真实成功笔数</i><b id="kSuccess">--</b></div>
+    <div class="kpi accent"><i>真实转账金额</i><b id="kAmount">--</b></div>
+    <div class="kpi warn"><i>失败 / 待核对</i><b id="kFailed">--</b></div>
+    <div class="kpi"><i>dry-run 候选</i><b id="kDry">--</b></div>
+    <div class="kpi"><i>手动记录</i><b id="kManual">--</b></div>
+    <div class="kpi"><i>转回记录</i><b id="kReverse">--</b></div>
+  </section>
+
+  <section class="auto-strip">
+    <div>
+      <h2>自动转账 <span class="tag st-skipped" id="autoTag">--</span></h2>
+      <div class="hint">08:00 每日单次 · 消耗&gt;10 且 ROI&gt;75% · 每户 500 · 最多 5 户（余额≥2,000顺延）· 仅「核心增长」</div>
+    </div>
+    <div class="tools">
+      <span class="status" id="autoStatus">加载中…</span>
+      <button id="autoToggle" disabled>--</button>
+    </div>
+  </section>
+
+  <nav class="tabs" id="xTabs">
+    <button class="tab sel" data-tab="records">转账记录 <span class="b" id="bRecCnt">0</span></button>
+    <button class="tab" data-tab="touniu">外部账户平台选户转账 <span class="b" id="bTnCnt">0</span></button>
+    <button class="tab" data-tab="manual">手输账户ID转账</button>
+  </nav>
+
+  <!-- Tab 1: 转账记录 -->
+  <div class="pane on" id="pane-records">
+    <section class="card">
+      <header class="card-head">
+        <div>
+          <h2>转账记录</h2>
+          <div class="hint">真实执行 + 候选 + 手动；数据来自 auto_exec.db / auto_transfer.db / transfers.db</div>
+        </div>
+        <div class="status" id="recordStatus">等待加载</div>
+      </header>
+      <div class="flt-bar">
+        <select id="recSource">
+          <option value="all">全部来源</option>
+          <option value="real">自动真实</option>
+          <option value="dry">dry-run 候选</option>
+          <option value="manual">手动转出</option>
+          <option value="reverse">转回备款户</option>
+        </select>
+        <select id="recStatus">
+          <option value="all">全部状态</option>
+          <option value="success">成功</option>
+          <option value="issue">失败 / 待核对</option>
+          <option value="active">排队 / 执行中</option>
+          <option value="proposed">候选 / 跳过</option>
+        </select>
+        <input type="search" id="recKw" placeholder="搜索账户 / ID / tradeNo / 发起人 / 说明" style="min-width:240px">
+        <button id="recReset">重置</button>
+        <span class="spacer"></span>
+        <span class="status" id="recMatchInfo"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>时间</th><th>来源 / 发起人</th><th>批次</th><th>目标账户</th>
+            <th class="num">金额</th><th>备款户 / 钱包</th><th>状态</th>
+            <th>tradeNo</th><th>说明</th>
+          </tr></thead>
+          <tbody id="recordBody"><tr><td colspan="9" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Tab 2: 外部账户平台选户转账 -->
+  <div class="pane" id="pane-touniu">
+    <section class="card">
+      <header class="card-head">
+        <div>
+          <h2>外部账户平台 · 快手账户</h2>
+          <div class="hint">点击行或勾选复选框即可批量转账 / 转回备款户；支持搜索外部账户平台可见的全部账户</div>
+        </div>
+        <div class="tools">
+          <input type="search" id="search" placeholder="搜索账户ID / 名称">
+          <button id="searchBtn">搜索</button>
+          <button id="backTop" hidden>返回 Top</button>
+          <label class="field">Top
+            <select id="top">
+              <option value="10">10</option>
+              <option value="20" selected>20</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <div class="status" id="touniuStatus">等待加载</div>
+        </div>
+      </header>
+      <div class="table-wrap">
+        <table id="touniuTable">
+          <thead><tr>
+            <th style="width:34px"><input type="checkbox" id="checkAll"></th>
+            <th>#</th><th>账户ID</th><th>账户名称</th>
+            <th class="num sortable" data-sort="charge">消耗<span class="arrow"></span></th>
+            <th class="num sortable" data-sort="roi">当日ROI<span class="arrow"></span></th>
+            <th class="num sortable" data-sort="active_cost">激活成本<span class="arrow"></span></th>
+            <th class="num sortable" data-sort="activation">激活<span class="arrow"></span></th>
+            <th class="num sortable" data-sort="balance">账户余额<span class="arrow"></span></th>
+            <th class="sortable" data-sort="auto_manage">智投<span class="arrow"></span></th>
+            <th class="sortable" data-sort="project">项目 / 产品<span class="arrow"></span></th>
+          </tr></thead>
+          <tbody id="touniuBody"><tr><td colspan="11" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="selbar" id="selBar" hidden>
+      <span>已选 <b class="num" id="selCount">0</b> 个账户</span>
+      <span class="status" id="selBalance"></span>
+      <span class="spacer"></span>
+      <button class="primary" id="manualBtn">手动批量转账</button>
+      <button id="reverseBtn">转回备款户</button>
+      <button id="clearSel">清空选择</button>
+    </div>
+  </div>
+
+  <!-- Tab 3: 手输账户ID转账 -->
+  <div class="pane" id="pane-manual">
+    <section class="card">
+      <header class="card-head">
+        <div>
+          <h2>手动账户转账</h2>
+          <div class="hint">不走外部账户平台名单，直接输入账户ID；转出/转入复用现有 FIFO 队列执行器</div>
+        </div>
+        <div class="status" id="manualCardStatus">待输入</div>
+      </header>
+      <div class="manual-panel">
+        <div class="mode-tabs" id="manualDirTabs">
+          <button type="button" data-dir="out" class="on">备款户 → 账户（转出）</button>
+          <button type="button" data-dir="in">账户 → 备款户（转入）</button>
+        </div>
+        <div class="manual-grid">
+          <label class="manual-input">账户ID（每行一个，逐个金额模式可写「ID,金额」）
+            <textarea id="manualAccounts" rows="6" spellcheck="false"
+              placeholder="123456789&#10;987654321,1000"></textarea>
+          </label>
+          <div class="manual-side">
+            <div id="manualOutBox" style="display:flex;flex-direction:column;gap:10px">
+              <label>备款户<select id="manualSourceFund"></select></label>
+              <div class="mode-tabs" id="manualAmountTabs">
+                <button type="button" data-amt="fixed" class="on">统一金额</button>
+                <button type="button" data-amt="custom">逐个金额</button>
+              </div>
+              <label>每个账户金额（元）
+                <input type="number" id="manualAmount" value="1000" min="100" step="0.001">
+              </label>
+            </div>
+            <div id="manualInBox" hidden style="display:flex;flex-direction:column;gap:10px">
+              <label>钱包
+                <select id="manualWalletMode">
+                  <option value="kuangfan">框返 → 900000001</option>
+                  <option value="credit">信用 → 900000002</option>
+                  <option value="both" selected>框返 + 信用</option>
+                </select>
+              </label>
+              <label>buffer（元）
+                <input type="number" id="manualBuffer" value="5" min="0" step="0.001">
+              </label>
+            </div>
+            <div class="manual-actions">
+              <button id="manualPrecheck">预检账户</button>
+              <button id="manualSubmit" class="primary">提交转出</button>
+              <button id="manualResetBtn" hidden>继续新批次</button>
+            </div>
+            <div class="hint" id="manualHint">输入账户后自动解析；预检为可选，不提交转账。</div>
+          </div>
+        </div>
+        <div class="table-wrap manual-preview">
+          <table>
+            <thead><tr><th>#</th><th>账户ID</th><th>账户名称</th><th>端口</th>
+              <th class="num">总可用余额</th><th class="num">转账金额</th><th>状态</th></tr></thead>
+            <tbody id="manualPreviewBody"><tr><td colspan="7" class="empty">等待输入账户</td></tr></tbody>
+          </table>
+        </div>
+        <div class="job-panel" id="manualCardJob" hidden>
+          <div>任务状态：<b id="manualCardJobStatus">--</b></div>
+          <div class="mono" id="manualCardJobTrade"></div>
+          <div class="err" id="manualCardJobError"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>账户</th><th>钱包</th><th>状态</th>
+                <th class="num">金额</th><th>说明</th></tr></thead>
+              <tbody id="manualCardResultBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="modal-mask" id="manualModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <header class="modal-head">
+      <div><h2>手动批量转账</h2><div class="hint" id="modalHint"></div></div>
+      <button id="modalClose">关闭</button>
+    </header>
+    <div class="modal-body">
+      <label>备款户 <select id="sourceFund"></select></label>
+      <div class="hint" id="fundHint">执行时会重新读取备款户余额。</div>
+      <div class="mode-tabs">
+        <button type="button" data-mode="fixed" class="on">统一金额</button>
+        <button type="button" data-mode="custom">逐个金额</button>
+      </div>
+      <div id="fixedBox">
+        <label>每个账户金额（元）<input type="number" id="fixAmount" value="1000" min="100" step="0.001"></label>
+      </div>
+      <div id="customBox" hidden>
+        <div class="custom-list" id="customList"></div>
+      </div>
+      <div class="modal-summary">
+        <span>账户数 <b id="modalCount">0</b></span>
+        <span>总金额 <b id="modalTotal">¥0</b></span>
+      </div>
+      <div class="modal-warn" id="modalWarn"></div>
+      <div class="job-panel" id="jobPanel" hidden>
+        <div>任务状态：<b id="jobStatus">--</b></div>
+        <div class="mono" id="jobTrade"></div>
+        <div class="err" id="jobError"></div>
+      </div>
+    </div>
+    <footer class="modal-foot">
+      <button id="submitManual" class="primary">确认转账</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-mask" id="reverseModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <header class="modal-head">
+      <div><h2>反向转账 · 转回备款户</h2><div class="hint" id="reverseHint"></div></div>
+      <button id="reverseClose">关闭</button>
+    </header>
+    <div class="modal-body">
+      <label>钱包类型
+        <select id="reverseWallet">
+          <option value="both">框返 + 信用</option>
+          <option value="kuangfan">仅框返</option>
+          <option value="credit">仅信用</option>
+        </select>
+      </label>
+      <label>安全缓冲（元）<input type="number" id="reverseBuffer" value="5" min="0" step="0.001"></label>
+      <div class="hint">每个账户执行时读取平台实时可转金额，减 buffer 后提交；最多重试 3 次。框返→900000001，信用→900000002。</div>
+      <div class="modal-summary">
+        <span>账户数 <b id="reverseCount">0</b></span>
+        <span class="status">可转金额低于 100 元的账户/钱包会跳过</span>
+      </div>
+      <div class="job-panel" id="reverseJobPanel" hidden>
+        <div>任务状态：<b id="reverseJobStatus">--</b></div>
+        <div class="err" id="reverseJobError"></div>
+      </div>
+      <div class="table-wrap" id="reverseResultWrap" hidden>
+        <table>
+          <thead><tr>
+            <th>账户</th><th>钱包</th><th>状态</th>
+            <th class="num">实转</th><th class="num">转后可转</th>
+            <th class="num">尝试</th><th>说明</th>
+          </tr></thead>
+          <tbody id="reverseBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <footer class="modal-foot">
+      <button id="submitReverse" class="primary">开始转回</button>
+    </footer>
+  </div>
+</div>
+
+<script src="/console-static/console_ui.js?v=init"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const MIN_AMOUNT = 100;
+  const pad = (n) => String(n).padStart(2, '0');
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+  const fmtMoney = (v) => (v == null || v === '' ? '--' :
+    '¥' + Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 3 }));
+  const fmtInt = (v) => (v == null ? '--' :
+    Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 0 }));
+  const fmtPct = (v) => (v == null || v === '' ? '--' : Number(v).toFixed(2) + '%');
+  const esc = ConsoleUI.esc;
+  const toast = (msg, err) => ConsoleUI.toast(msg, err ? 'err' : 'ok');
+  const money = (v) => '¥' + Number(v || 0).toLocaleString('zh-CN', { maximumFractionDigits: 3 });
+
+  async function apiFetch(url, opts) {
+    const res = await fetch(url, opts);
+    if (res.status === 401) {
+      window.top.location.href = '/login';
+      throw new Error('登录已过期，请重新登录');
+    }
+    return res;
+  }
+
+  const statusText = {
+    success: '成功', pending: '执行中', failed: '失败', unknown: '待核对',
+    proposed: '候选', skipped: '跳过', dry_run: '校验', ok: '正常',
+    partial: '部分完成', running: '执行中', queued: '排队中',
+  };
+  const statusCls = (s) => ({
+    success: 'st-success', pending: 'st-pending', failed: 'st-failed',
+    unknown: 'st-unknown', proposed: 'st-proposed', skipped: 'st-skipped',
+    dry_run: 'st-proposed', ok: 'st-success', partial: 'st-failed',
+    running: 'st-pending', queued: 'st-pending',
+  }[s] || 'st-skipped');
+  const sourceText = { real: '真实', dry: '候选', manual: '手动',
+    manual_ui: '手动(页面)', reverse: '转回' };
+  const sourceCls = { real: 'src-real', dry: 'src-dry', manual: 'src-manual',
+    manual_ui: 'src-manual', reverse: 'src-manual' };
+  const batchText = (b) => (b === 1 ? '第1批' : b === 2 ? '第2批' : (b || '-'));
+
+  const state = {
+    tab: localStorage.getItem('ui.transfer.tab') || 'records',
+    records: [],
+    rows: [], selected: new Map(), search: false,
+    funds: [], mode: 'fixed', clientToken: '', pollTimer: null,
+    reverseToken: '', reverseTimer: null,
+    sortKey: null, sortDir: null,
+    manualDir: 'out', manualAmt: 'fixed', manualToken: '', manualTimer: null,
+    manualInfo: new Map(), manualDone: false,
+  };
+  const sortLabels = {
+    charge: '消耗', roi: '当日ROI', active_cost: '激活成本',
+    activation: '激活', balance: '账户余额', auto_manage: '智投', project: '项目/产品',
+  };
+
+  function setTab(tab) {
+    const valid = ['records', 'touniu', 'manual'].includes(tab) ? tab : 'records';
+    state.tab = valid;
+    localStorage.setItem('ui.transfer.tab', valid);
+    document.querySelectorAll('#xTabs .tab').forEach((b) => b.classList.toggle('sel', b.dataset.tab === valid));
+    document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + valid));
+  }
+  document.querySelectorAll('#xTabs .tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  setTab(state.tab);
+
+  $('date').value = today();
+
+  function renderRecords() {
+    const src = $('recSource').value;
+    const st = $('recStatus').value;
+    const kw = $('recKw').value.trim().toLowerCase();
+    const list = state.records.filter((r) => {
+      if (src !== 'all') {
+        if (src === 'manual' && !['manual', 'manual_ui'].includes(r.source)) return false;
+        else if (src !== 'manual' && r.source !== src) return false;
+      }
+      if (st === 'success' && !['success', 'ok'].includes(r.status)) return false;
+      if (st === 'issue' && !['failed', 'unknown', 'partial'].includes(r.status)) return false;
+      if (st === 'active' && !['queued', 'running', 'pending'].includes(r.status)) return false;
+      if (st === 'proposed' && !['proposed', 'skipped', 'dry_run'].includes(r.status)) return false;
+      if (kw) {
+        const hay = `${r.target_id || ''} ${r.target_name || ''} ${r.trade_no || ''} ${r.operator || ''} ${r.reason || ''} ${r.source_fund || ''}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+    $('recMatchInfo').textContent = `显示 ${list.length} / ${state.records.length} 条`;
+    $('recordBody').innerHTML = list.length ? list.map((r) => `
+      <tr>
+        <td class="mono">${esc((r.time || '').slice(5))}</td>
+        <td class="${sourceCls[r.source] || ''}"><div>${esc(sourceText[r.source] || r.source)}</div>${r.operator ? `<div class="mono dim2">${esc(r.operator)}</div>` : ''}</td>
+        <td>${esc(batchText(r.batch))}</td>
+        <td><div>${esc(r.target_name || '-')}</div>${r.target_id ? `<div class="mono"><span class="copyable" data-copy="${esc(r.target_id)}" data-copy-label="账户ID">${esc(r.target_id)}</span></div>` : ''}</td>
+        <td class="num">${fmtMoney(r.amount)}</td>
+        <td>${esc(r.source_fund || '-')}${r.wallet ? ' · ' + esc(r.wallet) : ''}</td>
+        <td><span class="tag ${statusCls(r.status)}">${esc(statusText[r.status] || r.status || '-')}</span></td>
+        <td class="mono">${r.trade_no ? `<span class="copyable" data-copy="${esc(r.trade_no)}" data-copy-label="tradeNo">${esc(r.trade_no)}</span>` : '-'}</td>
+        <td>${esc(r.reason || '')}</td>
+      </tr>`).join('') : '<tr><td colspan="9" class="empty">没有符合筛选条件的转账记录</td></tr>';
+  }
+
+  async function loadRecords() {
+    const date = $('date').value || today();
+    $('recordStatus').textContent = '加载中…';
+    $('recordStatus').classList.remove('err');
+    try {
+      const res = await apiFetch('/api/transfer/records?date=' + encodeURIComponent(date), { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
+      const k = d.kpi || {};
+      $('kSuccess').textContent = fmtInt(k.real_success || 0);
+      $('kAmount').textContent = fmtMoney(k.real_total || 0);
+      $('kFailed').textContent = fmtInt(k.real_failed || 0);
+      $('kDry').textContent = fmtInt(k.dry_proposed || 0);
+      $('kManual').textContent = fmtInt(k.manual_count || 0);
+      $('kReverse').textContent = fmtInt(k.reverse_count || 0);
+      state.records = d.items || [];
+      $('bRecCnt').textContent = String(state.records.length);
+      renderRecords();
+      $('recordStatus').textContent = `共 ${state.records.length} 条 · ${d.generated_at || ''}`;
+    } catch (e) {
+      $('recordStatus').textContent = '加载失败：' + e.message;
+      $('recordStatus').classList.add('err');
+      $('recordBody').innerHTML = '<tr><td colspan="9" class="empty">加载失败</td></tr>';
+    }
+  }
+
+  let autoState = null;
+
+  async function loadAutoStatus() {
+    try {
+      const res = await apiFetch('/api/transfer/auto/status', { cache: 'no-store' });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+      autoState = d.state || {};
+      const t = d.today || {};
+      const on = !!autoState.execute;
+      const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
+      const tag = $('autoTag');
+      tag.textContent = on ? '已开启' : '已关闭';
+      tag.className = 'tag ' + (on ? 'st-success' : 'st-failed');
+      let text = '';
+      if (on) {
+        if (t.real) {
+          const r = t.real;
+          if (r.status === 'running') text = '今日执行中…';
+          else if (r.status === 'unknown') text = '今日待核对';
+          else text = `今日已执行：成功 ${r.success || 0} / 失败 ${r.failed || 0} / 待核对 ${r.unknown || 0} / 跳过 ${r.skipped || 0} · ${money(r.amount || 0)}`;
+        } else {
+          const now = new Date();
+          const beforeWindow = now.getHours() < 8 || (now.getHours() === 8 && now.getMinutes() < 15);
+          text = beforeWindow ? '今日待执行（08:00）' : '今日未执行';
+        }
+      } else {
+        text = '真实自动打款已暂停';
+      }
+      const canToggle = (d.can_toggle !== undefined) ? !!d.can_toggle : local;
+      $('autoStatus').textContent = text;
+      $('autoStatus').classList.remove('err');
+      $('autoToggle').textContent = on ? '停用自动转账' : '启用自动转账';
+      $('autoToggle').className = on ? 'danger-btn' : 'ok-btn';
+      $('autoToggle').disabled = !canToggle;
+      $('autoToggle').title = canToggle ? '' : '当前账号无自动转账控制权限';
+    } catch (e) {
+      $('autoStatus').textContent = '状态加载失败：' + e.message;
+      $('autoStatus').classList.add('err');
+      $('autoToggle').disabled = true;
+    }
+  }
+
+  async function toggleAuto() {
+    if (!autoState) { loadAutoStatus(); return; }
+    const enable = !autoState.execute;
+    const ok = await ConsoleUI.confirmDialog({
+      title: enable ? '启用自动转账（真实资金）' : '停用自动转账',
+      message: enable
+        ? '确认开启每日 08:00 自动真实转账？'
+        : '确认停用每日 08:00 自动转账？',
+      detail: enable
+        ? '开启后将在每日 08:00 自动按规则向符合条件的核心增长账户执行真实资金划转（每户 500 元，最多 5 户）。'
+        : '停用后次日 08:00 计划任务不会发起任何真实转账。',
+      confirmText: enable ? '确认启用' : '确认停用',
+      danger: enable,
+    });
+    if (!ok) return;
+    const btn = $('autoToggle');
+    btn.disabled = true;
+    try {
+      const res = await apiFetch(`/api/transfer/auto/${enable ? 'enable' : 'disable'}`, { method: 'POST' });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || ('HTTP ' + res.status));
+      toast(enable ? '自动转账已开启' : '自动转账已关闭');
+      await loadAutoStatus();
+    } catch (e) {
+      toast('操作失败：' + e.message, true);
+      btn.disabled = false;
+    }
+  }
+
+  function sortRows(rows) {
+    const key = state.sortKey;
+    if (!key) return rows.slice();
+    const dir = state.sortDir === 'asc' ? 1 : -1;
+    const val = (r) => key === 'project'
+      ? `${r.project_name || ''} ${r.product_name || ''}`.trim()
+      : r[key];
+    const items = rows.map((r, i) => ({ r, i, v: val(r) }));
+    items.sort((a, b) => {
+      const ae = a.v == null || a.v === '';
+      const be = b.v == null || b.v === '';
+      if (ae && be) return a.i - b.i;
+      if (ae) return 1;
+      if (be) return -1;
+      let c;
+      if (key === 'project') c = String(a.v).localeCompare(String(b.v), 'zh-Hans-CN');
+      else {
+        const na = Number(a.v), nb = Number(b.v);
+        c = (Number.isFinite(na) ? na : 0) - (Number.isFinite(nb) ? nb : 0);
+      }
+      return c * dir;
+    });
+    return items.map((x) => x.r);
+  }
+
+  function updateSortMarks() {
+    document.querySelectorAll('#touniuTable th[data-sort]').forEach((th) => {
+      const on = th.dataset.sort === state.sortKey;
+      th.classList.toggle('sorted', on);
+      th.classList.toggle('asc', on && state.sortDir === 'asc');
+      th.classList.toggle('desc', on && state.sortDir === 'desc');
+    });
+  }
+
+  function renderTouniu(rows, isSearch) {
+    state.rows = rows || [];
+    state.search = !!isSearch;
+    updateSortMarks();
+    const view = state.search ? sortRows(state.rows) : state.rows;
+    $('touniuBody').innerHTML = view.length ? view.map((r, i) => {
+      const id = String(r.advertiser_id || '');
+      const sel = state.selected.has(id);
+      return `
+        <tr class="row-click${sel ? ' row-sel' : ''}" data-row-id="${esc(id)}">
+          <td><input type="checkbox" class="rowChk" data-id="${esc(id)}"${sel ? ' checked' : ''}></td>
+          <td class="mono">${i + 1}</td>
+          <td class="mono"><span class="copyable" data-copy="${esc(id)}" data-copy-label="账户ID">${esc(id)}</span></td>
+          <td>${esc(r.advertiser_name || '-')}</td>
+          <td class="num">${fmtMoney(r.charge)}</td>
+          <td class="num">${fmtPct(r.roi)}</td>
+          <td class="num">${fmtMoney(r.active_cost)}</td>
+          <td class="num">${fmtInt(r.activation)}</td>
+          <td class="num">${fmtMoney(r.balance)}</td>
+          <td>${r.auto_manage === 1 ? '已开启' : r.auto_manage === 2 ? '未开启' : '--'}</td>
+          <td>${esc(r.project_name || '-')} / ${esc(r.product_name || '-')}</td>
+        </tr>`;
+    }).join('') : '<tr><td colspan="11" class="empty">没有匹配的账户</td></tr>';
+    syncCheckAll();
+    updateSelBar();
+  }
+
+  function syncCheckAll() {
+    const ids = state.rows.map((r) => String(r.advertiser_id || ''));
+    const all = ids.length > 0 && ids.every((id) => state.selected.has(id));
+    $('checkAll').checked = all;
+    $('checkAll').indeterminate = !all && ids.some((id) => state.selected.has(id));
+  }
+
+  function updateSelBar() {
+    const n = state.selected.size;
+    $('selBar').hidden = n === 0;
+    $('selCount').textContent = n;
+    let bal = 0, has = false;
+    state.selected.forEach((r) => {
+      if (r.balance != null && r.balance !== '') { bal += Number(r.balance); has = true; }
+    });
+    $('selBalance').textContent = has ? '当前余额合计 ' + money(bal) : '';
+  }
+
+  let touniuSeq = 0;
+
+  async function loadTouniu(force) {
+    const seq = ++touniuSeq;
+    const top = $('top').value || '20';
+    $('touniuStatus').textContent = '加载中…';
+    $('touniuStatus').classList.remove('err');
+    try {
+      const sortParam = state.sortKey
+        ? `&sort=${encodeURIComponent(state.sortKey)}&dir=${state.sortDir}` : '';
+      const res = await apiFetch(`/api/transfer/touniu?top=${encodeURIComponent(top)}`
+        + (force ? '&force=1' : '') + sortParam, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
+      if (seq !== touniuSeq) return;
+      renderTouniu(d.rows || [], false);
+      $('backTop').hidden = true;
+      $('bTnCnt').textContent = String(d.total ?? state.rows.length);
+      const sortText = state.sortKey
+        ? ` · 按${sortLabels[state.sortKey] || state.sortKey}${state.sortDir === 'asc' ? '升序' : '降序'}`
+        : '';
+      $('touniuStatus').textContent = `共 ${d.total ?? state.rows.length} 个账户 · `
+        + (d.cached ? '缓存' : '实时') + sortText;
+    } catch (e) {
+      if (seq !== touniuSeq) return;
+      $('touniuStatus').textContent = '加载失败：' + e.message;
+      $('touniuStatus').classList.add('err');
+      $('touniuBody').innerHTML = '<tr><td colspan="11" class="empty">加载失败</td></tr>';
+    }
+  }
+
+  async function loadSearch() {
+    const seq = ++touniuSeq;
+    const q = $('search').value.trim();
+    if (!q) { loadTouniu(false); return; }
+    $('touniuStatus').textContent = '搜索中…';
+    $('touniuStatus').classList.remove('err');
+    try {
+      const res = await apiFetch('/api/transfer/touniu/search?q=' + encodeURIComponent(q)
+        + '&limit=100', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
+      if (seq !== touniuSeq) return;
+      renderTouniu(d.rows || [], true);
+      $('backTop').hidden = false;
+      $('touniuStatus').textContent = `搜索到 ${d.total ?? state.rows.length} 个账户`;
+    } catch (e) {
+      if (seq !== touniuSeq) return;
+      $('touniuStatus').textContent = '搜索失败：' + e.message;
+      $('touniuStatus').classList.add('err');
+      $('touniuBody').innerHTML = '<tr><td colspan="11" class="empty">搜索失败</td></tr>';
+    }
+  }
+
+  async function loadFunds() {
+    try {
+      const res = await apiFetch('/api/transfer/funds', { cache: 'no-store' });
+      const d = await res.json();
+      state.funds = d.funds || [];
+      ['sourceFund', 'manualSourceFund'].forEach((id) => {
+        const sel = $(id);
+        if (!sel) return;
+        const cur = sel.value;
+        sel.innerHTML = state.funds.map((f) =>
+          `<option value="${esc(f.fund_id)}">${esc(f.name)} · ${esc(f.wallet)}</option>`).join('');
+        if (state.funds.some((f) => f.fund_id === cur)) sel.value = cur;
+        else if (state.funds.some((f) => f.fund_id === '900000001')) sel.value = '900000001';
+      });
+      updateFundHint();
+    } catch (e) {
+      toast('备款户余额加载失败：' + e.message, true);
+    }
+  }
+
+  function updateFundHint() {
+    const f = state.funds.find((x) => x.fund_id === $('sourceFund').value);
+    if (!f) { $('fundHint').textContent = '执行时会重新读取备款户余额。'; return; }
+    $('fundHint').textContent = `钱包类型：${f.wallet} · 缓存余额：`
+      + (f.balance == null ? '未读取' : money(f.balance))
+      + (f.updated_at ? ' · ' + f.updated_at : '') + '；执行时以实时余额为准。';
+  }
+
+  function selectedRows() { return Array.from(state.selected.values()); }
+
+  function buildCustomList() {
+    const box = $('customList');
+    box.innerHTML = selectedRows().map((r) => {
+      const id = String(r.advertiser_id || '');
+      return `<div class="custom-row">
+        <div class="name">
+          <div>${esc(r.advertiser_name || '-')}</div>
+          <div class="mono">${esc(id)} · 余额 ${fmtMoney(r.balance)}</div>
+        </div>
+        <input type="number" class="customAmount" data-id="${esc(id)}"
+               value="1000" min="100" step="0.001">
+      </div>`;
+    }).join('');
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    $('manualModal').querySelectorAll('.mode-tabs button').forEach((b) =>
+      b.classList.toggle('on', b.dataset.mode === mode));
+    $('fixedBox').hidden = mode !== 'fixed';
+    $('customBox').hidden = mode !== 'custom';
+    updateModalSummary();
+  }
+
+  function currentAmounts() {
+    const out = new Map();
+    if (state.mode === 'fixed') {
+      const v = Number($('fixAmount').value);
+      selectedRows().forEach((r) => out.set(String(r.advertiser_id), v));
+    } else {
+      document.querySelectorAll('.customAmount').forEach((inp) => {
+        out.set(String(inp.dataset.id), Number(inp.value));
+      });
+    }
+    return out;
+  }
+
+  function updateModalSummary() {
+    const rows = selectedRows();
+    const amounts = currentAmounts();
+    let total = 0, bad = '';
+    rows.forEach((r) => {
+      const v = Number(amounts.get(String(r.advertiser_id)) || 0);
+      total += v;
+      if (!(v >= MIN_AMOUNT)) bad = '每个账户金额不能低于 ' + MIN_AMOUNT + ' 元';
+    });
+    $('modalCount').textContent = rows.length;
+    $('modalTotal').textContent = money(total);
+    $('modalWarn').textContent = bad;
+    $('submitManual').disabled = rows.length === 0 || !!bad;
+  }
+
+  async function openManual() {
+    if (!state.selected.size) { toast('请先勾选账户', true); return; }
+    state.clientToken = newToken();
+    $('modalHint').textContent = `已选 ${state.selected.size} 个账户`;
+    $('jobPanel').hidden = true;
+    $('jobError').textContent = '';
+    $('jobTrade').textContent = '';
+    $('submitManual').disabled = false;
+    $('submitManual').textContent = '确认转账';
+    await loadFunds();
+    buildCustomList();
+    setMode('fixed');
+    updateModalSummary();
+    $('manualModal').hidden = false;
+  }
+
+  function closeManual() {
+    $('manualModal').hidden = true;
+    if (state.pollTimer) { clearTimeout(state.pollTimer); state.pollTimer = null; }
+  }
+
+  function jobStatusLabel(j) {
+    if (!j) return '--';
+    if (j.status === 'queued') {
+      const ahead = Number(j.ahead_count || 0);
+      return ahead > 0 ? `排队中（前方还有 ${ahead} 个任务）` : '排队中（即将执行）';
+    }
+    return statusText[j.status] || j.status || '--';
+  }
+
+  async function loadQueueStatus() {
+    try {
+      const res = await apiFetch('/api/transfer/queue', { cache: 'no-store' });
+      if (!res.ok) return;
+      const d = await res.json();
+      const q = d.queue || {};
+      const run = Number(q.running_count || 0);
+      const wait = Number(q.queued_count || 0);
+      const el = $('queueBadge');
+      if (!el) return;
+      el.classList.toggle('busy', !!(run || wait));
+      el.textContent = (run || wait) ? `队列：执行 ${run} · 排队 ${wait}` : '队列：空闲';
+    } catch (e) {}
+  }
+
+  async function pollJob(jobId) {
+    try {
+      const res = await apiFetch('/api/transfer/manual/jobs/' + encodeURIComponent(jobId), { cache: 'no-store' });
+      const d = await res.json();
+      if (!res.ok || !d.job) throw new Error(d.error || ('HTTP ' + res.status));
+      const j = d.job;
+      $('jobPanel').hidden = false;
+      $('jobStatus').textContent = jobStatusLabel(j);
+      $('jobTrade').textContent = j.trade_no ? ('tradeNo：' + j.trade_no) : '';
+      $('jobError').textContent = j.error || '';
+      if (['success', 'failed', 'unknown', 'pending'].includes(j.status)) {
+        $('submitManual').textContent = '已完成';
+        $('submitManual').disabled = true;
+        state.selected.clear();
+        updateSelBar();
+        loadRecords();
+        loadQueueStatus();
+        loadTouniu(false);
+        return;
+      }
+      state.pollTimer = setTimeout(() => pollJob(jobId), 2000);
+    } catch (e) {
+      $('jobPanel').hidden = false;
+      $('jobStatus').textContent = '查询失败';
+      $('jobError').textContent = e.message;
+      state.pollTimer = setTimeout(() => pollJob(jobId), 3000);
+    }
+  }
+
+  async function submitManual() {
+    const rows = selectedRows();
+    const amounts = currentAmounts();
+    const items = rows.map((r) => ({
+      target_id: String(r.advertiser_id),
+      target_name: r.advertiser_name || '',
+      amount: Number(amounts.get(String(r.advertiser_id)) || 0),
+    }));
+    if (!items.length) { toast('请先勾选账户', true); return; }
+    if (items.some((x) => !(x.amount >= MIN_AMOUNT))) {
+      toast('每个账户金额不能低于 ' + MIN_AMOUNT + ' 元', true); return;
+    }
+    $('submitManual').disabled = true;
+    $('submitManual').textContent = '提交中…';
+    $('jobPanel').hidden = false;
+    $('jobStatus').textContent = '提交中…';
+    $('jobError').textContent = '';
+    try {
+      const res = await apiFetch('/api/transfer/manual/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_token: state.clientToken,
+          source_fund: $('sourceFund').value,
+          mode: state.mode,
+          items,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || ('HTTP ' + res.status));
+      $('jobStatus').textContent = jobStatusLabel(d.job);
+      loadQueueStatus();
+      pollJob(d.job.id);
+    } catch (e) {
+      $('jobStatus').textContent = '提交失败';
+      $('jobError').textContent = e.message;
+      $('submitManual').disabled = false;
+      $('submitManual').textContent = '确认转账';
+    }
+  }
+
+  // ---------------- 手动账户转账 ----------------
+  function newToken() {
+    return (crypto.randomUUID ? crypto.randomUUID() :
+      String(Date.now()) + Math.random().toString(16).slice(2));
+  }
+
+  function parseManualRows() {
+    const text = $('manualAccounts').value || '';
+    const dir = state.manualDir;
+    const fixed = Number($('manualAmount').value || 0);
+    const rows = [], errors = [], seen = new Set();
+    text.split(/\r?\n/).forEach((line, i) => {
+      const s = line.trim();
+      if (!s) return;
+      const parts = s.split(/[,，\t ]+/).filter(Boolean);
+      const id = parts[0] || '';
+      if (!/^\d{5,20}$/.test(id)) { errors.push(`第 ${i + 1} 行：账户ID不合法`); return; }
+      if (seen.has(id)) { errors.push(`第 ${i + 1} 行：账户重复`); return; }
+      seen.add(id);
+      let amount = null;
+      if (dir === 'out') {
+        amount = state.manualAmt === 'fixed' ? fixed : Number(parts[1]);
+        if (!(amount >= MIN_AMOUNT)) { errors.push(`第 ${i + 1} 行：金额不能低于 ${MIN_AMOUNT} 元`); return; }
+      }
+      rows.push({ account_id: id, amount });
+    });
+    if (rows.length > 100) errors.push('单批最多 100 个账户');
+    return { rows, errors };
+  }
+
+  function renderManualPreview() {
+    const { rows, errors } = parseManualRows();
+    const view = rows.map((r) => ({ ...r, ...(state.manualInfo.get(r.account_id) || {}) }));
+    $('manualPreviewBody').innerHTML = view.length ? view.map((r, i) => {
+      const st = r.found === true ? '已找到' : r.found === false ? '未找到' : '待预检';
+      const cls = r.found === true ? 'st-success' : r.found === false ? 'st-failed' : 'st-skipped';
+      return `<tr>
+        <td class="mono">${i + 1}</td>
+        <td class="mono"><span class="copyable" data-copy="${esc(r.account_id)}" data-copy-label="账户ID">${esc(r.account_id)}</span></td>
+        <td>${esc(r.name || '-')}</td>
+        <td>${esc(r.operator || '-')}</td>
+        <td class="num">${r.total_available != null ? money(r.total_available) : '--'}</td>
+        <td class="num">${state.manualDir === 'out' ? money(r.amount) : '全部可转'}</td>
+        <td><span class="tag ${cls}">${st}</span></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="7" class="empty">等待输入账户</td></tr>';
+    $('manualHint').textContent = errors[0] ||
+      (view.length ? `共 ${view.length} 个账户，可预检或直接提交` : '输入账户后自动解析；预检为可选，不提交转账。');
+    if (!state.manualDone) {
+      $('manualSubmit').disabled = view.length === 0 || errors.length > 0;
+      $('manualSubmit').textContent = state.manualDir === 'out' ? '提交转出' : '提交转入';
+    }
+    $('manualPrecheck').disabled = view.length === 0 || errors.length > 0;
+    $('manualCardStatus').textContent = errors.length ? '有错误' :
+      (view.length ? `已解析 ${view.length} 个账户` : '待输入');
+  }
+
+  function resetManualBatch() {
+    state.manualDone = false;
+    state.manualToken = newToken();
+    $('manualResetBtn').hidden = true;
+    $('manualCardJob').hidden = true;
+    renderManualPreview();
+  }
+
+  async function pollCheckJob(jobId) {
+    const btn = $('manualPrecheck');
+    try {
+      const res = await apiFetch('/api/transfer/check/jobs/' + encodeURIComponent(jobId), { cache: 'no-store' });
+      const d = await res.json();
+      if (!res.ok || !d.job) throw new Error(d.error || ('HTTP ' + res.status));
+      const j = d.job;
+      if (j.status === 'done') {
+        state.manualInfo = new Map((j.accounts || []).map((a) => [String(a.account_id), a]));
+        renderManualPreview();
+        const miss = (j.accounts || []).filter((a) => !a.found).length;
+        toast(miss ? `预检完成，${miss} 个账户未找到` : '预检完成', !!miss);
+        btn.disabled = false;
+        btn.textContent = '预检账户';
+        loadQueueStatus();
+        return;
+      }
+      if (j.status === 'failed') throw new Error(j.error || '预检失败');
+      $('manualCardStatus').textContent = j.status === 'queued' ? jobStatusLabel(j) : '预检执行中…';
+      btn.textContent = j.status === 'queued' ? '排队中…' : '预检中…';
+      state.checkTimer = setTimeout(() => pollCheckJob(jobId), 1500);
+    } catch (e) {
+      toast('预检失败：' + e.message, true);
+      $('manualCardStatus').textContent = '预检失败';
+      btn.disabled = false;
+      btn.textContent = '预检账户';
+      loadQueueStatus();
+    }
+  }
+
+  async function precheckManual() {
+    const { rows, errors } = parseManualRows();
+    if (errors.length) { toast(errors[0], true); return; }
+    if (!rows.length) { toast('请先输入账户', true); return; }
+    if (rows.length > 50) { toast('单次最多预检 50 个账户', true); return; }
+    if (state.checkTimer) { clearTimeout(state.checkTimer); state.checkTimer = null; }
+    const btn = $('manualPrecheck');
+    btn.disabled = true;
+    btn.textContent = '提交中…';
+    $('manualCardStatus').textContent = '正在加入预检队列…';
+    try {
+      const res = await apiFetch('/api/transfer/accounts/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account_ids: rows.map((r) => r.account_id) }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || ('HTTP ' + res.status));
+      if (d.job && d.job.id) {
+        $('manualCardStatus').textContent = jobStatusLabel(d.job);
+        btn.textContent = '排队中…';
+        loadQueueStatus();
+        pollCheckJob(d.job.id);
+        return;
+      }
+      state.manualInfo = new Map((d.accounts || []).map((a) => [String(a.account_id), a]));
+      renderManualPreview();
+      const miss = (d.accounts || []).filter((a) => !a.found).length;
+      toast(miss ? `预检完成，${miss} 个账户未找到` : '预检完成', !!miss);
+      btn.disabled = false;
+      btn.textContent = '预检账户';
+    } catch (e) {
+      toast('预检失败：' + e.message, true);
+      $('manualCardStatus').textContent = '预检失败';
+      btn.disabled = false;
+      btn.textContent = '预检账户';
+    }
+  }
+
+  async function submitManualCard() {
+    const { rows, errors } = parseManualRows();
+    if (errors.length) { toast(errors[0], true); return; }
+    if (!rows.length) { toast('请先输入账户', true); return; }
+    const nameOf = (id) => {
+      const info = state.manualInfo.get(id) || {};
+      return info.name ? '手动·' + info.name : '手动输入';
+    };
+    const outbound = state.manualDir === 'out';
+    $('manualSubmit').disabled = true;
+    $('manualCardJob').hidden = false;
+    $('manualCardJobStatus').textContent = '提交中…';
+    $('manualCardJobTrade').textContent = '';
+    $('manualCardJobError').textContent = '';
+    $('manualCardResultBody').innerHTML = '';
+    try {
+      const res = await apiFetch(outbound ? '/api/transfer/manual/jobs' : '/api/transfer/reverse/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(outbound ? {
+          client_token: state.manualToken,
+          source_fund: $('manualSourceFund').value,
+          mode: state.manualAmt,
+          items: rows.map((r) => ({
+            target_id: r.account_id, target_name: nameOf(r.account_id), amount: r.amount,
+          })),
+        } : {
+          client_token: state.manualToken,
+          wallet_mode: $('manualWalletMode').value,
+          buffer: Number($('manualBuffer').value || 5),
+          accounts: rows.map((r) => ({
+            target_id: r.account_id, target_name: nameOf(r.account_id),
+          })),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || ('HTTP ' + res.status));
+      $('manualCardJobStatus').textContent = jobStatusLabel(d.job);
+      loadQueueStatus();
+      pollManualCard(d.job.id, state.manualDir);
+    } catch (e) {
+      $('manualCardJobStatus').textContent = '提交失败';
+      $('manualCardJobError').textContent = e.message;
+      $('manualSubmit').disabled = false;
+    }
+  }
+
+  function renderManualCardResult(job, dir) {
+    const items = job.items || [];
+    $('manualCardResultBody').innerHTML = items.map((it) => {
+      const acc = dir === 'out' ? (it.target_id || '') : (it.account_id || '');
+      const name = dir === 'out' ? (it.target_name || '') : (it.account_name || '');
+      const wallet = dir === 'out' ? (job.wallet || '') : (it.wallet || '');
+      const amount = dir === 'out' ? it.amount : it.final_amount;
+      const note = dir === 'out' ? (it.reason || '') : (it.error || '');
+      return `<tr>
+        <td><div>${esc(name || '-')}</div><div class="mono">${esc(acc)}</div></td>
+        <td>${esc(wallet || '-')}</td>
+        <td><span class="tag ${statusCls(it.status)}">${esc(statusText[it.status] || it.status || '-')}</span></td>
+        <td class="num">${amount ? money(amount) : '--'}</td>
+        <td>${esc(note)}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="5" class="empty">暂无结果</td></tr>';
+  }
+
+  async function pollManualCard(jobId, dir) {
+    try {
+      const res = await apiFetch(`/api/transfer/${dir === 'out' ? 'manual' : 'reverse'}/jobs/`
+        + encodeURIComponent(jobId), { cache: 'no-store' });
+      const d = await res.json();
+      if (!res.ok || !d.job) throw new Error(d.error || ('HTTP ' + res.status));
+      const j = d.job;
+      $('manualCardJob').hidden = false;
+      $('manualCardJobStatus').textContent = jobStatusLabel(j);
+      $('manualCardJobTrade').textContent = j.trade_no ? ('tradeNo：' + j.trade_no) : '';
+      $('manualCardJobError').textContent = j.error || '';
+      renderManualCardResult(j, dir);
+      const done = dir === 'out'
+        ? ['success', 'failed', 'unknown', 'pending'].includes(j.status)
+        : ['ok', 'partial', 'failed'].includes(j.status);
+      if (done) {
+        state.manualDone = true;
+        $('manualSubmit').textContent = '已完成';
+        $('manualSubmit').disabled = true;
+        $('manualResetBtn').hidden = false;
+        state.manualToken = newToken();
+        loadRecords();
+        loadQueueStatus();
+        if (!state.search) loadTouniu(false);
+        return;
+      }
+      state.manualTimer = setTimeout(() => pollManualCard(jobId, dir), 2000);
+    } catch (e) {
+      $('manualCardJob').hidden = false;
+      $('manualCardJobStatus').textContent = '查询失败';
+      $('manualCardJobError').textContent = e.message;
+      state.manualTimer = setTimeout(() => pollManualCard(jobId, dir), 3000);
+    }
+  }
+
+  function openReverse() {
+    if (!state.selected.size) { toast('请先勾选账户', true); return; }
+    state.reverseToken = newToken();
+    $('reverseHint').textContent = `已选 ${state.selected.size} 个账户，逐账户执行`;
+    $('reverseCount').textContent = state.selected.size;
+    $('reverseJobPanel').hidden = true;
+    $('reverseResultWrap').hidden = true;
+    $('reverseBody').innerHTML = '';
+    $('reverseJobStatus').textContent = '--';
+    $('reverseJobError').textContent = '';
+    $('submitReverse').textContent = '开始转回';
+    $('submitReverse').disabled = false;
+    $('reverseModal').hidden = false;
+  }
+
+  function closeReverse() {
+    $('reverseModal').hidden = true;
+    if (state.reverseTimer) { clearTimeout(state.reverseTimer); state.reverseTimer = null; }
+  }
+
+  function renderReverseItems(job) {
+    const items = job.items || [];
+    $('reverseResultWrap').hidden = items.length === 0;
+    $('reverseBody').innerHTML = items.map((it) => `
+      <tr>
+        <td><div>${esc(it.account_name || '-')}</div><div class="mono">${esc(it.account_id || '')}</div></td>
+        <td>${esc(it.wallet || '-')}</td>
+        <td><span class="tag ${statusCls(it.status)}">${esc(statusText[it.status] || it.status || '-')}</span></td>
+        <td class="num">${it.final_amount ? money(it.final_amount) : '--'}</td>
+        <td class="num">${it.max_after ? money(it.max_after) : '--'}</td>
+        <td class="num">${(it.attempts || []).length}</td>
+        <td>${esc(it.error || '')}</td>
+      </tr>`).join('') || '<tr><td colspan="7" class="empty">暂无结果</td></tr>';
+  }
+
+  async function pollReverse(jobId) {
+    try {
+      const res = await apiFetch('/api/transfer/reverse/jobs/' + encodeURIComponent(jobId), { cache: 'no-store' });
+      const d = await res.json();
+      if (!res.ok || !d.job) throw new Error(d.error || ('HTTP ' + res.status));
+      const j = d.job;
+      $('reverseJobPanel').hidden = false;
+      $('reverseJobStatus').textContent = jobStatusLabel(j);
+      $('reverseJobError').textContent = j.error || '';
+      renderReverseItems(j);
+      if (['ok', 'partial', 'failed'].includes(j.status)) {
+        $('submitReverse').textContent = '已完成';
+        $('submitReverse').disabled = true;
+        state.selected.clear();
+        updateSelBar();
+        loadRecords();
+        loadQueueStatus();
+        loadTouniu(false);
+        return;
+      }
+      state.reverseTimer = setTimeout(() => pollReverse(jobId), 2000);
+    } catch (e) {
+      $('reverseJobPanel').hidden = false;
+      $('reverseJobStatus').textContent = '查询失败';
+      $('reverseJobError').textContent = e.message;
+      state.reverseTimer = setTimeout(() => pollReverse(jobId), 3000);
+    }
+  }
+
+  async function submitReverse() {
+    const rows = selectedRows();
+    if (!rows.length) { toast('请先勾选账户', true); return; }
+    const buffer = Number($('reverseBuffer').value);
+    if (!(buffer >= 0)) { toast('buffer 不能为负数', true); return; }
+    $('submitReverse').disabled = true;
+    $('submitReverse').textContent = '提交中…';
+    $('reverseJobPanel').hidden = false;
+    $('reverseJobStatus').textContent = '提交中…';
+    $('reverseJobError').textContent = '';
+    try {
+      const res = await apiFetch('/api/transfer/reverse/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_token: state.reverseToken,
+          wallet_mode: $('reverseWallet').value,
+          buffer,
+          accounts: rows.map((r) => ({
+            target_id: String(r.advertiser_id),
+            target_name: r.advertiser_name || '',
+          })),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || ('HTTP ' + res.status));
+      $('reverseJobStatus').textContent = jobStatusLabel(d.job);
+      loadQueueStatus();
+      pollReverse(d.job.id);
+    } catch (e) {
+      $('reverseJobStatus').textContent = '提交失败';
+      $('reverseJobError').textContent = e.message;
+      $('submitReverse').disabled = false;
+      $('submitReverse').textContent = '开始转回';
+    }
+  }
+
+  $('recSource').addEventListener('change', renderRecords);
+  $('recStatus').addEventListener('change', renderRecords);
+  $('recKw').addEventListener('input', renderRecords);
+  $('recReset').addEventListener('click', () => {
+    $('recSource').value = 'all'; $('recStatus').value = 'all'; $('recKw').value = '';
+    renderRecords();
+  });
+
+  $('touniuTable').querySelector('thead').addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-sort]');
+    if (!th) return;
+    const key = th.dataset.sort;
+    if (state.sortKey !== key) { state.sortKey = key; state.sortDir = 'desc'; }
+    else if (state.sortDir === 'desc') { state.sortDir = 'asc'; }
+    else { state.sortKey = null; state.sortDir = null; }
+    updateSortMarks();
+    if (state.search) renderTouniu(state.rows, true);
+    else loadTouniu(false);
+  });
+  $('touniuBody').addEventListener('change', (e) => {
+    const cb = e.target.closest('.rowChk');
+    if (!cb) return;
+    const id = String(cb.dataset.id);
+    const row = state.rows.find((x) => String(x.advertiser_id) === id);
+    if (cb.checked && row) state.selected.set(id, row);
+    else state.selected.delete(id);
+    const tr = cb.closest('tr');
+    if (tr) tr.classList.toggle('row-sel', cb.checked);
+    syncCheckAll();
+    updateSelBar();
+  });
+  $('touniuBody').addEventListener('click', (e) => {
+    if (e.target.closest('input,button,a,[data-copy]')) return;
+    const tr = e.target.closest('tr[data-row-id]');
+    if (!tr) return;
+    const cb = tr.querySelector('.rowChk');
+    if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  $('checkAll').addEventListener('change', () => {
+    const on = $('checkAll').checked;
+    state.rows.forEach((r) => {
+      const id = String(r.advertiser_id);
+      if (on) state.selected.set(id, r);
+      else state.selected.delete(id);
+    });
+    renderTouniu(state.rows, state.search);
+  });
+  $('clearSel').addEventListener('click', () => {
+    state.selected.clear();
+    renderTouniu(state.rows, state.search);
+  });
+  $('manualBtn').addEventListener('click', openManual);
+  $('modalClose').addEventListener('click', closeManual);
+  $('manualModal').addEventListener('click', (e) => { if (e.target === $('manualModal')) closeManual(); });
+  $('submitManual').addEventListener('click', submitManual);
+  $('reverseBtn').addEventListener('click', openReverse);
+  $('reverseClose').addEventListener('click', closeReverse);
+  $('reverseModal').addEventListener('click', (e) => { if (e.target === $('reverseModal')) closeReverse(); });
+  $('submitReverse').addEventListener('click', submitReverse);
+  $('sourceFund').addEventListener('change', updateFundHint);
+  $('fixAmount').addEventListener('input', updateModalSummary);
+  $('customList').addEventListener('input', updateModalSummary);
+  $('manualModal').querySelectorAll('.mode-tabs button').forEach((b) =>
+    b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+  ConsoleUI.bindModalEsc(() => !$('manualModal').hidden, closeManual);
+  ConsoleUI.bindModalEsc(() => !$('reverseModal').hidden, closeReverse);
+
+  document.querySelectorAll('#manualDirTabs button').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.manualDir = b.dataset.dir;
+      document.querySelectorAll('#manualDirTabs button').forEach((x) =>
+        x.classList.toggle('on', x === b));
+      $('manualOutBox').hidden = state.manualDir !== 'out';
+      $('manualInBox').hidden = state.manualDir !== 'in';
+      renderManualPreview();
+    }));
+  document.querySelectorAll('#manualAmountTabs button').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.manualAmt = b.dataset.amt;
+      document.querySelectorAll('#manualAmountTabs button').forEach((x) =>
+        x.classList.toggle('on', x === b));
+      $('manualAmount').disabled = state.manualAmt !== 'fixed';
+      renderManualPreview();
+    }));
+  $('manualAccounts').addEventListener('input', () => { if (state.manualDone) resetManualBatch(); else renderManualPreview(); });
+  $('manualAmount').addEventListener('input', renderManualPreview);
+  $('manualPrecheck').addEventListener('click', precheckManual);
+  $('manualSubmit').addEventListener('click', submitManualCard);
+  $('manualResetBtn').addEventListener('click', resetManualBatch);
+  $('autoToggle').addEventListener('click', toggleAuto);
+
+  $('refresh').addEventListener('click', () => { loadRecords(); loadTouniu(false); loadQueueStatus(); });
+  $('refreshTouniu').addEventListener('click', () => loadTouniu(true));
+  $('date').addEventListener('change', loadRecords);
+  $('top').addEventListener('change', () => loadTouniu(false));
+  $('searchBtn').addEventListener('click', loadSearch);
+  $('search').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadSearch(); });
+  $('backTop').addEventListener('click', () => { $('search').value = ''; loadTouniu(false); });
+
+  loadRecords();
+  loadTouniu(false);
+  loadFunds();
+  loadAutoStatus();
+  loadQueueStatus();
+  state.manualToken = newToken();
+  renderManualPreview();
+
+  let lastAutoRefreshAt = Date.now();
+  function refreshTransferView() {
+    lastAutoRefreshAt = Date.now();
+    loadRecords();
+    loadAutoStatus();
+    loadQueueStatus();
+    if (!state.search && $('manualModal').hidden) loadTouniu(false);
+  }
+  setInterval(() => { if (!document.hidden) refreshTransferView(); }, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lastAutoRefreshAt > 30000) refreshTransferView();
+  });
+})();
+</script>
+</body>
+</html>

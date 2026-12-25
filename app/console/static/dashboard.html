@@ -1,0 +1,2732 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>保底消耗 · 运营控制台</title>
+<link rel="stylesheet" href="/console-static/console.css?v=init">
+<style>
+  body{
+    margin:0;background:var(--ink);color:var(--fg);
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(900px 420px at 12% -8%, rgba(240,169,46,.10), transparent 68%),
+      radial-gradient(760px 380px at 92% 0%, rgba(73,197,224,.07), transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 44px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 1px, transparent 1px 44px);
+  }
+  .num{font-family:"Bahnschrift","DIN Alternate",ui-sans-serif,sans-serif;
+       font-variant-numeric:tabular-nums;letter-spacing:.2px}
+  .mono{font-family:"Cascadia Mono","Consolas",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;
+    padding:13px 22px;border-bottom:1px solid var(--line);
+    background:rgba(32,39,48,.94);backdrop-filter:blur(14px) saturate(140%);
+  }
+  .brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .brand h1{margin:0;font-size:15px;font-weight:600;letter-spacing:.6px;white-space:nowrap}
+  .brand .sub{font-size:11px;color:var(--dim2);letter-spacing:1.4px;text-transform:uppercase;white-space:nowrap}
+  .spacer{flex:1 1 auto}
+  .live{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--dim);
+        padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--dim2);flex:none}
+  .dot.on{background:var(--ok);box-shadow:0 0 0 0 rgba(55,211,154,.6);animation:pulse 2.4s infinite}
+  .dot.off{background:var(--bad)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(55,211,154,.55)}70%{box-shadow:0 0 0 7px rgba(55,211,154,0)}100%{box-shadow:0 0 0 0 rgba(55,211,154,0)}}
+  .stamp{font-size:11.5px;color:var(--dim2);white-space:nowrap}
+  .stamp b{color:var(--dim);font-weight:500}
+  .iconbtn{
+    border:1px solid var(--line);background:var(--panel);color:var(--dim);
+    width:30px;height:30px;border-radius:9px;cursor:pointer;font-size:14px;line-height:1;
+    display:inline-flex;align-items:center;justify-content:center;transition:.18s
+  }
+  .iconbtn:hover{color:var(--amber);border-color:#3a3323;background:var(--amber-bg)}
+  .iconbtn.spin svg{animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  main{position:relative;z-index:1;padding:18px 22px 40px;display:flex;flex-direction:column;gap:16px;max-width:1780px;margin:0 auto}
+
+  /* ---------- 关键指标 ---------- */
+  .hero{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 1fr;gap:12px}
+  .tile{
+    position:relative;background:linear-gradient(165deg,var(--panel3),var(--panel) 65%);
+    border:1px solid var(--line);border-radius:var(--r);padding:16px 18px 15px;min-width:0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 0 rgba(0,0,0,.18);
+    overflow:hidden;animation:rise .5s cubic-bezier(.2,.7,.3,1) both;animation-delay:calc(var(--i)*55ms)
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .tile::after{content:"";position:absolute;left:0;top:0;width:2px;height:100%;background:var(--line)}
+  .tile.primary::after{background:linear-gradient(180deg,var(--amber),transparent)}
+  .tile.alert::after{background:linear-gradient(180deg,var(--bad),transparent)}
+  .tile .k{font-size:11px;color:var(--dim);letter-spacing:.8px;display:flex;align-items:center;gap:6px}
+  .tile .v{font-size:30px;font-weight:600;line-height:1.16;margin-top:6px;
+           white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile.primary .v{font-size:34px;color:var(--amber2)}
+  /* 共享钱包余额分级配色：<5 万 红 / 5~8 万 黄 / ≥8 万 绿 */
+  .tile.wallet-red .v{color:var(--bad)}
+  .tile.wallet-amber .v{color:var(--amber2)}
+  .tile.wallet-green .v{color:var(--ok)}
+  .tile.wallet-red::after{background:linear-gradient(180deg,var(--bad),transparent)}
+  .tile.wallet-amber::after{background:linear-gradient(180deg,var(--amber),transparent)}
+  .tile.wallet-green::after{background:linear-gradient(180deg,var(--ok),transparent)}
+  .tile .v small{font-size:13px;color:var(--dim);font-weight:400;margin-left:4px;letter-spacing:0}
+  .tile .s{font-size:11.5px;color:var(--dim2);margin-top:5px;white-space:nowrap;
+           overflow:hidden;text-overflow:ellipsis}
+  .tile .s em{font-style:normal;color:var(--dim)}
+  .tile .s .ok{color:var(--ok)} .tile .s .bad{color:var(--bad)}
+
+  /* ---------- 主区 ---------- */
+  .deck{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:12px;align-items:start}
+  @media(max-width:1180px){.deck{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
+        display:flex;flex-direction:column;min-width:0}
+  .card>header{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line2);
+               background:linear-gradient(180deg,var(--panel3),var(--panel2))}
+  .card>header h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.7px;color:#b6c0cc}
+  .card>header .tail{margin-left:auto;font-size:11px;color:var(--dim2);font-weight:400;letter-spacing:0}
+  .pad{padding:14px 16px}
+
+  /* 最近轮次 */
+  .round-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .round-no{font-size:40px;font-weight:600;line-height:1;color:var(--fg)}
+  .round-no span{font-size:15px;color:var(--dim);font-weight:400;margin-left:2px}
+  .round-meta{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-left:auto}
+  .note{margin:12px 0 0;padding:9px 12px;background:var(--ink);border-left:2px solid var(--line);
+        border-radius:0 7px 7px 0;color:var(--dim);font-size:11.5px;line-height:1.65;overflow-wrap:anywhere}
+  .acts{list-style:none;margin:12px 0 0;padding:0;display:grid;
+        grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1px 18px;max-height:260px;overflow:auto}
+  .acts li{display:flex;align-items:center;gap:8px;padding:6px 7px;border-radius:6px;font-size:12px;
+           border-bottom:1px solid var(--line2)}
+  .acts li:hover{background:#161c24}
+  .acts .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .empty{color:var(--dim2);font-size:12px;padding:10px 0}
+
+  /* 标签 */
+  .tag{display:inline-block;padding:1.5px 8px;border-radius:6px;font-size:11px;font-weight:600;
+       white-space:nowrap;border:1px solid transparent}
+  .t-open{background:var(--ok-bg);color:var(--ok);border-color:#1b4a39}
+  .t-up{background:var(--info-bg);color:var(--info);border-color:#16414f}
+  .t-mark{background:var(--violet-bg);color:var(--violet);border-color:#332a55}
+  .t-restore{background:var(--amber-bg);color:var(--amber2);border-color:#4a3a16}
+  .t-del{background:var(--bad-bg);color:var(--bad);border-color:#4a2020}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:2.5px 9px;border-radius:999px;
+        font-size:11px;color:var(--dim);background:#0f1419;border:1px solid var(--line)}
+  .chip.ok{color:var(--ok);border-color:#1b4a39;background:var(--ok-bg)}
+  .chip.bad{color:var(--bad);border-color:#4a2020;background:var(--bad-bg)}
+  .chip.warn{color:var(--amber2);border-color:#4a3a16;background:var(--amber-bg)}
+  .amt{color:var(--amber2);font-weight:700}
+  .delta{color:var(--info);font-weight:600}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--amber2)} .dim{color:var(--dim)} .dim2{color:var(--dim2)}
+  .small{font-size:11.5px}
+
+  /* 控制面板 */
+  .ctl{display:flex;flex-direction:column;gap:0}
+  .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line2)}
+  .row:last-child{border-bottom:none}
+  .row .lab{font-size:11.5px;color:var(--dim);flex:0 0 82px}
+  .row .val{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+  .seg{display:inline-flex;padding:2px;background:var(--ink);border:1px solid var(--line);border-radius:9px;gap:2px}
+  .seg button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:11.5px;
+              padding:4px 11px;border-radius:7px;cursor:pointer;transition:.15s;white-space:nowrap}
+  .seg button:hover{color:var(--fg)}
+  .seg button.sel{background:var(--amber-bg);color:var(--amber2);font-weight:600;
+                  box-shadow:inset 0 0 0 1px #4a3a16}
+  .seg button[disabled]{cursor:default}
+  /* 增幅策略字体配色：保守=白 / 中性=绿 / 激进=红 */
+  .seg button.s-conservative{color:var(--fg)}
+  .seg button.s-neutral{color:var(--ok)}
+  .seg button.s-aggressive{color:var(--bad)}
+  .btn{font:inherit;font-size:11.5px;padding:5px 12px;border-radius:8px;cursor:pointer;
+       border:1px solid var(--line);background:var(--panel3);color:var(--fg);transition:.15s}
+  .btn:hover{border-color:#39424f}
+  .btn.on{background:var(--ok-bg);color:var(--ok);border-color:#1b4a39}
+  .btn.off{background:var(--bad-bg);color:var(--bad);border-color:#4a2020}
+  .btn[disabled]{opacity:.45;cursor:default}
+
+  /* 标签页 */
+  .tabs{display:flex;gap:2px;align-items:center;border-bottom:1px solid var(--line);
+        overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{position:relative;border:0;background:transparent;color:var(--dim);font:inherit;font-size:12.5px;
+       padding:11px 16px;cursor:pointer;white-space:nowrap;transition:.16s;border-radius:8px 8px 0 0}
+  .tab:hover{color:var(--fg);background:var(--panel2)}
+  .tab.sel{color:var(--amber2)}
+  .tab.sel::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;
+                  background:var(--amber);border-radius:2px}
+  .tab .b{display:inline-block;margin-left:7px;padding:0 6px;border-radius:999px;font-size:10.5px;
+          background:var(--panel3);color:var(--dim);border:1px solid var(--line)}
+  .tab.sel .b{background:var(--amber-bg);color:var(--amber2);border-color:#4a3a16}
+  .tab .b.bad{background:var(--bad-bg);color:var(--bad);border-color:#4a2020}
+
+  .pane{display:none}
+  .pane.on{display:block;animation:fade .22s ease both}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* 表格 */
+  .tbl-wrap{overflow:auto;max-height:560px;border-radius:0 0 var(--r) var(--r)}
+  .tbl-wrap.short{max-height:340px}
+  table{width:100%;border-collapse:separate;border-spacing:0}
+  th,td{padding:8px 12px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
+  th{position:sticky;top:0;z-index:2;background:var(--panel3);color:var(--dim2);font-weight:600;
+     font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;white-space:nowrap}
+  tbody tr:hover{background:#141a22}
+  tbody tr:last-child td{border-bottom:none}
+  .right{text-align:right}
+  .acc{max-width:250px}
+  .acc .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nowrap{white-space:nowrap}
+
+  /* 工具条 */
+  .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;
+           border-bottom:1px solid var(--line2);background:var(--panel2)}
+  .toolbar .sp{flex:1 1 auto}
+  .chk{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);cursor:pointer;
+       user-select:none}
+  .chk input{accent-color:var(--amber);cursor:pointer}
+
+  /* 设置 */
+  .setting{display:flex;flex-direction:column;gap:14px;padding:16px}
+  .field{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+  .field label{display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--dim)}
+  input[type=number],input[type=time],select{
+    background:var(--ink);border:1px solid var(--line);border-radius:8px;color:var(--fg);
+    font:inherit;font-size:12.5px;padding:7px 10px;min-width:110px;outline:none;transition:.15s
+  }
+  input:focus,select:focus{border-color:#5a4720;box-shadow:0 0 0 3px rgba(240,169,46,.09)}
+  input[disabled],select[disabled]{opacity:.5}
+  .hint{font-size:11.5px;color:var(--dim2);line-height:1.7}
+  .hint b{color:var(--dim)}
+  .ro{color:var(--amber2)}
+
+  /* 日志 */
+  .log{max-height:560px;overflow:auto;padding:10px 14px;font-size:11.5px;line-height:1.75}
+  .log .ln{white-space:pre-wrap;word-break:break-word;padding:1px 0}
+  .log .ts{color:var(--dim2);margin-right:7px}
+  .log .ln:hover{background:#141a22}
+  .log .ok2{color:var(--ok)} .log .bad2{color:var(--bad)} .log .warn2{color:var(--amber2)}
+
+  .foot{display:flex;gap:18px;flex-wrap:wrap;font-size:11px;color:var(--dim2);
+        padding-top:4px;letter-spacing:.2px}
+  .foot b{color:var(--dim);font-weight:500}
+  /* 备款户余额 */
+  .fund{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .fund .it{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 20px;
+            background:var(--panel2);border:1px solid var(--line2);border-radius:10px;
+            padding:11px 14px;min-width:0;transition:.18s}
+  .fund .it:hover{border-color:var(--line);background:var(--panel3)}
+  .fund .it .h{flex:1 0 100%;display:flex;align-items:center;gap:8px;
+               font-size:11px;color:var(--dim);flex-wrap:wrap}
+  .fund .it .h .time{margin-left:auto;color:var(--dim2);font-size:10.5px}
+  .fund .it .v{flex:1 1 auto;min-width:0;font-size:25px;font-weight:600;color:var(--info);
+               white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+  .fund .it .m{flex:0 1 auto;max-width:52%;margin-left:auto;font-size:11px;color:var(--dim2);
+               white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+  /* 运行区使用紧凑横向控制带，结果区按内容自然增高。 */
+  .operations-deck{grid-template-columns:minmax(0,1fr);gap:14px}
+  .operations-deck .ctl{display:grid;grid-template-columns:.95fr 1fr 1.6fr 1.4fr 1.1fr;
+                        gap:0;padding:17px 6px;align-items:start}
+  .operations-deck .row{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;
+                        padding:0 18px;border:0;border-right:1px solid var(--line2)}
+  .operations-deck .row:last-child{border-right:0}
+  .operations-deck .row .lab{flex:none;margin-bottom:0;color:var(--dim2);font-size:11px;letter-spacing:.8px}
+  .operations-deck .row .val{flex:none;width:100%;font-size:12px;line-height:1.8;color:var(--fg)}
+  .operations-deck .row .val>.btn{margin-left:8px;vertical-align:1px}
+  .card>header h2{font-size:12.5px;color:var(--fg);letter-spacing:.6px}
+  .card>header .tail{color:var(--dim)}
+  .tile .k{font-size:12px;letter-spacing:.5px}
+  .tile .s{font-size:12px;color:var(--dim)}
+  .fund-card .pad{padding:12px 14px}
+  .fund .it{padding:10px 14px}
+  .fund .it .v{margin-top:5px}
+  .acts{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));max-height:240px;gap:2px 24px}
+  .round-no{font-size:32px}
+  .round-meta{margin-left:auto}
+  .note{color:var(--dim);border-left-color:var(--line)}
+  .chip{background:var(--panel2)}
+  th{color:var(--dim);font-size:11.5px}
+  tbody tr:hover,.acts li:hover,.log .ln:hover{background:var(--panel3)}
+  .btn:hover{border-color:var(--dim2)}
+  .btn:focus-visible,.seg button:focus-visible,.tab:focus-visible,.iconbtn:focus-visible{outline:2px solid var(--amber2);outline-offset:3px}
+  @media(max-width:1180px){
+    .hero{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hero .tile:first-child{grid-column:1 / -1}
+    .operations-deck .ctl{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;padding:15px 8px}
+    .operations-deck .row{padding:0 16px;border-right:0}
+    .operations-deck .row:nth-child(3){grid-column:1 / -1}
+    .fund .it .m{flex:1 0 100%;max-width:none;margin-left:0;text-align:left}
+  }
+  @media(max-width:820px){
+    main{padding:14px 14px 28px;gap:14px}
+    .topbar{padding:12px 14px;gap:10px;flex-wrap:wrap}
+    .brand .sub{display:none}
+    .stamp{font-size:11px}
+    .hero .tile:first-child{grid-column:1 / -1}
+    .tile .v{font-size:27px}
+    .tile.primary .v{font-size:32px}
+    .fund{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+    .round-meta{width:100%;margin-left:0}
+    .card>header{flex-wrap:wrap}
+    .card>header .tail{overflow-wrap:anywhere}
+  }
+  @media(max-width:540px){
+    .operations-deck .ctl{grid-template-columns:minmax(0,1fr);gap:0;padding:4px 16px}
+    .operations-deck .row{padding:12px 0;border-bottom:1px solid var(--line2)}
+    .operations-deck .row:last-child{border-bottom:0}
+    .operations-deck .row:nth-child(3){grid-column:auto}
+    .tile{padding:14px}
+    .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+            grid-template-areas:"brand live refresh" "update next next";gap:8px 10px;padding:10px 14px}
+    .brand{grid-area:brand;overflow:hidden}
+    .brand h1{font-size:14px;overflow:hidden;text-overflow:ellipsis}
+    .live{grid-area:live;font-size:11px;padding:4px 9px;white-space:nowrap}
+    #nextrun{grid-area:next;justify-self:end;text-align:right}
+    .topbar>.stamp:not(#nextrun){grid-area:update;justify-self:start;text-align:left}
+    #refresh{grid-area:refresh}
+    .topbar .spacer{display:none}
+  }
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+  }
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px;border:2px solid var(--panel)}
+  ::-webkit-scrollbar-thumb:hover{background:var(--dim2)}
+  /* Phase 2 规则中心与止损事件日志 */
+  .rform{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 10px;
+         padding:12px 14px;border-top:1px solid var(--line2);background:rgba(255,255,255,.02)}
+  .rform label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--dim)}
+  .rform input,.rform select{background:var(--ink);color:var(--fg);border:1px solid var(--line);
+         border-radius:6px;padding:6px 8px;font-size:12.5px;min-width:0}
+  .rform .rform-acts{grid-column:1 / -1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px}
+  .rform .chk{flex-direction:row;align-items:center;gap:6px;color:var(--fg);cursor:pointer;padding-top:18px}
+  .flt-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line2)}
+  .flt-bar input,.flt-bar select{background:var(--ink);color:var(--fg);border:1px solid var(--line);
+         border-radius:6px;padding:5px 8px;font-size:12px}
+  .sim-res{padding:10px 14px;font-size:12.5px;line-height:1.7;border-top:1px solid var(--line2)}
+  .btn.sm{padding:3px 8px;font-size:11.5px}
+  /* Phase 3 批量保底 */
+  .q-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:var(--r);
+            border:1px solid var(--line);background:var(--panel);margin-bottom:12px;font-size:12px}
+  .q-banner.busy{border-color:#4a3a16;background:linear-gradient(90deg,var(--amber-bg),var(--panel))}
+  .q-banner.run{border-color:#16414f;background:linear-gradient(90deg,var(--info-bg),var(--panel))}
+  .fdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+  .f-fresh{background:var(--ok)} .f-stale{background:var(--amber)} .f-old{background:var(--bad)} .f-unknown{background:var(--dim2);opacity:.5}
+  .sel-bar{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;
+           position:sticky;bottom:12px;z-index:25;margin-top:10px;border-radius:10px;
+           background:rgba(46,35,14,.96);border:1px solid var(--amber-line);
+           box-shadow:0 12px 32px rgba(0,0,0,.5);backdrop-filter:blur(10px);font-size:12px}
+  .sel-bar.on{display:flex}
+  .b-alert{display:none;padding:9px 14px;font-size:12px;border-bottom:1px solid var(--line2)}
+  .b-alert.on{display:block}
+  .b-alert.err{background:var(--bad-bg);color:var(--bad)}
+  .b-alert.warn{background:var(--amber-bg);color:var(--amber2)}
+  tbody tr.row-click{cursor:pointer}
+  tbody tr.row-sel{background:rgba(240,169,46,.11)}
+  tbody tr.row-sel:hover{background:rgba(240,169,46,.17)}
+  tbody tr.row-pend{opacity:.65;cursor:not-allowed}
+  .b-detail{border-top:1px solid var(--line);background:var(--panel2);padding:12px 14px}
+  .b-detail-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px}
+  .modal-mask{display:none;position:fixed;inset:0;z-index:100;background:rgba(9,13,19,.74);
+              backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:18px}
+  .modal-mask.on{display:flex}
+  .modal{width:min(1080px,100%);max-height:88vh;display:flex;flex-direction:column;
+         background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+         box-shadow:var(--shadow-pop);overflow:hidden}
+  .modal.narrow{width:min(760px,100%)}
+  .modal>header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line2);
+                background:var(--panel3)}
+  .modal>header h3{margin:0;font-size:14px;font-weight:600}
+  .modal>.mbody{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .modal>footer{display:flex;align-items:center;gap:10px;padding:11px 16px;border-top:1px solid var(--line2);
+                background:var(--panel2)}
+  .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 12px}
+  .mgrid label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--dim)}
+  .mgrid input,.mgrid select{background:var(--ink);color:var(--fg);border:1px solid var(--line);
+                             border-radius:6px;padding:6px 8px;font-size:12.5px;min-width:0}
+  .bm-inp{width:92px!important;min-width:70px!important;padding:4px 6px!important;font-size:12px!important;text-align:right}
+  .chip.info{color:var(--info);border-color:var(--info-line);background:var(--info-bg)}
+  /* Phase B 视觉降噪与效率控件 */
+  .overview-zone{display:flex;flex-direction:column;gap:14px}
+  .overview-zone.compact{display:none}
+  .card.collapsed>.pad{display:none}
+  .fold-btn{
+    appearance:none;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--dim2);
+    font:inherit;font-size:11px;padding:2px 8px;border-radius:6px;cursor:pointer;margin-left:8px;transition:.14s;
+  }
+  .fold-btn:hover{border-color:var(--amber-line);color:var(--amber2)}
+  .topbar .compact-btn{
+    border:1px solid var(--line);background:var(--panel);color:var(--dim);
+    font:inherit;font-size:11.5px;padding:4px 10px;border-radius:8px;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .topbar .compact-btn:hover,.topbar .compact-btn.on{border-color:var(--amber-line);background:var(--amber-bg);color:var(--amber2)}
+  .quick-chips{display:inline-flex;gap:5px;flex-wrap:wrap;align-items:center}
+  .quick-chips button{
+    border:1px solid var(--line);background:var(--ink);color:var(--dim);font:inherit;font-size:11.5px;
+    padding:2px 8px;border-radius:6px;cursor:pointer;transition:.14s;
+  }
+  .quick-chips button:hover{border-color:var(--amber);color:var(--amber2);background:var(--amber-bg)}
+  .fresh-legend{display:inline-flex;align-items:center;gap:10px;font-size:11px;color:var(--dim2);margin-left:auto}
+  .ops-kw-inp{background:var(--ink);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:4px 9px;font:inherit;font-size:12px;width:190px;outline:none}
+  .ops-kw-inp:focus{border-color:var(--amber)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>保底消耗 · 控制台</h1>
+    <span class="sub">Kuaishou Guaranteed Spend</span>
+  </div>
+  <span class="live" id="live"><span class="dot" id="livedot"></span><span id="livetxt">连接中…</span></span>
+  <span class="spacer"></span>
+  <span class="stamp" id="nextrun">下次运行 —</span>
+  <span class="stamp">更新 <b id="gen" class="mono">—</b></span>
+  <button class="compact-btn" id="compactTopBtn" onclick="toggleCompactTop()" title="收起/展开顶部运行概览，释放首屏空间">精简顶栏</button>
+  <button class="iconbtn" id="refresh" title="立即刷新" onclick="tick(true)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+  </button>
+</div>
+
+<main>
+  <div class="overview-zone" id="overview-zone">
+    <!-- 关键指标 -->
+    <section class="hero" id="hero"></section>
+
+    <!-- 资金信息：与共享钱包相邻 -->
+    <div class="card fund-card" id="fund-card">
+      <header>
+        <h2>备款户余额</h2>
+        <span class="tail" id="fund-tail">尚未采集</span>
+        <button class="fold-btn" id="fund-fold-btn" onclick="toggleCardFold('fund')">收起</button>
+      </header>
+      <div class="pad" id="fund"></div>
+    </div>
+
+    <!-- 控制在前、结果在后：横向状态带 + 全宽轮次明细 -->
+    <div class="deck operations-deck">
+      <div class="card">
+        <header><h2>运行控制</h2><span class="tail" id="ctl-tail"></span></header>
+        <div class="pad ctl" id="control"></div>
+      </div>
+      <div class="card" id="latest-card">
+        <header>
+          <h2>最新轮次</h2>
+          <span class="tail" id="round-tail"></span>
+          <button class="fold-btn" id="latest-fold-btn" onclick="toggleCardFold('latest')">收起</button>
+        </header>
+        <div class="pad" id="latest"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 标签页 -->
+  <nav class="tabs" id="tabs"></nav>
+  <section id="panes">
+    <div class="pane on" id="pane-ops">
+      <div class="card">
+        <header><h2>操作明细</h2><span class="tail" id="ops-tail"></span></header>
+        <div class="toolbar">
+          <div id="ops-tools" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"></div>
+          <input id="ops-kw" class="ops-kw-inp" type="search" placeholder="搜索账号 / ID / 产品"
+                 oninput="UI.opsKw=this.value.trim().toLowerCase();renderOps()">
+          <span class="sp"></span>
+          <span class="dim2 small" id="ops-total-cnt"></span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th style="width:52px">#</th><th style="width:122px">时间</th>
+              <th style="width:76px">类型</th><th>账号</th>
+              <th style="width:150px" class="right">原值 → 目标</th>
+              <th style="width:88px" class="right">幅度</th>
+              <th style="width:92px" class="right">消耗</th>
+              <th style="width:70px" class="right">ROI</th>
+              <th style="width:118px" class="right">距上次 / 门槛</th>
+              <th style="width:210px">结果</th>
+            </tr></thead>
+            <tbody id="ops"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-batch">
+      <div class="q-banner" id="b-qbanner">
+        <span class="chip">队列空闲</span>
+        <span class="dim2">点击「批量保底」自动同步队列状态 · 所有保底读写均严格走代理端口</span>
+        <span class="spacer"></span>
+        <button class="btn sm" onclick="loadBatchQueueAndJobs()">刷新队列</button>
+      </div>
+
+      <div class="card">
+        <header>
+          <h2>账户批量保底（外部账户平台 × 本地台账耦合）</h2>
+          <span class="tail" id="b-tail">未加载</span>
+        </header>
+        <div class="b-alert" id="b-alert"></div>
+        <div class="flt-bar">
+          <input id="b-kw" type="search" placeholder="搜索账号名 / ID / 产品 / 投手" style="min-width:210px"
+                 onkeydown="if(event.key==='Enter')loadBatchAccounts(false)">
+          <select id="b-prod" onchange="loadBatchAccounts(false)"><option value="">全部产品</option></select>
+          <select id="b-nick" onchange="loadBatchAccounts(false)"><option value="">全部投手</option></select>
+          <select id="b-status" onchange="loadBatchAccounts(false)">
+            <option value="all">全部保底状态</option>
+            <option value="open">今日已开</option>
+            <option value="unopened">未开启</option>
+            <option value="deleted">已止损删除</option>
+            <option value="pending">排队/执行中</option>
+          </select>
+          <select id="b-sort" onchange="loadBatchAccounts(false)">
+            <option value="charge">按今日消耗</option>
+            <option value="roi">按外部账户平台 ROI</option>
+            <option value="baodi_amount">按已知保底</option>
+            <option value="balance">按余额</option>
+          </select>
+          <button class="btn sm" id="b-order-btn" onclick="toggleBatchOrder()" title="切换升降序">↓</button>
+          <label class="chk"><input id="b-all" type="checkbox" onchange="loadBatchAccounts(false)">含无消耗</label>
+          <button class="btn sm" onclick="loadBatchAccounts(false)">查询</button>
+          <button class="btn sm" onclick="resetBatchFilters()">重置</button>
+          <button class="btn sm" id="b-force-btn" onclick="loadBatchAccounts(true)" title="跳过外部账户平台 5 分钟缓存（不消耗快手代理流量）">刷新外部账户平台</button>
+          <span class="fresh-legend" title="已知保底快照距今时长">
+            <span><i class="fdot f-fresh"></i>&lt;12分</span>
+            <span><i class="fdot f-stale"></i>12~60分</span>
+            <span><i class="fdot f-old"></i>&gt;60分</span>
+          </span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th style="width:36px"><input type="checkbox" id="b-check-all" onchange="toggleBatchAll(this.checked)" title="全选当前筛选结果"></th>
+              <th>账号 / 产品 / 投手</th>
+              <th style="width:92px" class="right">今日消耗</th>
+              <th style="width:96px" class="right" title="外部账户平台口径百分数，悬停查看对应小数">外部账户平台 ROI</th>
+              <th style="width:96px" class="right">余额</th>
+              <th style="width:196px">当前已知保底 / 新鲜度</th>
+              <th style="width:106px" class="right">参考下限</th>
+              <th style="width:168px">命中规则 / 上限</th>
+            </tr></thead>
+            <tbody id="b-tbody"><tr><td colspan="8" class="empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sel-bar" id="b-selbar">
+        <span>已选 <b class="num warn" id="b-selcnt">0</b> 户</span>
+        <span class="dim small" id="b-selsum"></span>
+        <label class="chk" style="margin-left:6px"><input id="b-only-sel" type="checkbox" onchange="BATCH_ONLY_SEL=this.checked;renderBatchAccounts()">只看已选</label>
+        <span class="spacer"></span>
+        <button class="btn sm" id="b-pre-btn" onclick="submitBatchPrecheck()"
+                title="仅在怀疑空闲期有后台手工改动时使用；会额外经代理加载一次保底页 DOM">只读预检现值（按需，DOM 多加载 1 次）</button>
+        <button class="btn sm on" id="b-open-btn" onclick="openBatchModal()">批量设置保底</button>
+        <button class="btn sm" onclick="clearBatchSel()">清空</button>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <header>
+          <h2>批量任务队列与历史</h2>
+          <span class="tail" id="b-jobs-tail">最近 30 条</span>
+        </header>
+        <div class="tbl-wrap short">
+          <table>
+            <thead><tr>
+              <th style="width:186px">任务 ID / 类型</th>
+              <th style="width:82px">提交人</th>
+              <th style="width:134px">提交时间</th>
+              <th style="width:92px">状态</th>
+              <th style="width:210px">执行统计</th>
+              <th style="width:138px" class="right">代理流量 / 缓存</th>
+              <th>操作 / 备注</th>
+            </tr></thead>
+            <tbody id="b-jobs-body"><tr><td colspan="7" class="empty">暂无批量任务</td></tr></tbody>
+          </table>
+        </div>
+        <div class="b-detail" id="b-job-detail" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-guard">
+      <div class="card">
+        <header><h2>ROI 兜底监控</h2><span class="tail" id="guard-tail"></span></header>
+        <div class="toolbar" id="guard-tools"></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th style="width:86px">状态</th><th>账号</th>
+              <th style="width:84px" class="right">保底</th>
+              <th style="width:90px" class="right">消耗</th>
+              <th style="width:74px" class="right">ROI</th>
+              <th style="width:82px" class="right">触发ROI</th>
+              <th style="width:124px">触发时间</th>
+              <th style="width:124px">删除时间</th>
+              <th style="width:124px">恢复时间</th>
+              <th>备注</th>
+            </tr></thead>
+            <tbody id="guard"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <header><h2>止损事件日志（不可变审计流水）</h2><span class="tail" id="gev-tail">按需加载</span></header>
+        <div class="flt-bar">
+          <input id="gev-date" type="date" title="按日期筛选（留空看全部）">
+          <select id="gev-type">
+            <option value="non_skip">仅关键事件（隐藏常规跳过）</option>
+            <option value="">全部事件（含跳过）</option>
+            <option value="delete_ok">止损删除成功</option>
+            <option value="delete_fail">止损删除失败</option>
+            <option value="delete_giveup">删除放弃转人工</option>
+            <option value="restore_ok">恢复开启成功</option>
+            <option value="restore_fail">恢复开启失败</option>
+            <option value="rearm_watch">恢复后重入监控</option>
+            <option value="trigger_warn">仅监控/演算告警</option>
+            <option value="manual_delete">人工删除检测</option>
+            <option value="manual_reopen">中台手动重开</option>
+            <option value="model_penalty">模型止损惩罚</option>
+            <option value="eval_skip">常规跳过/豁免</option>
+          </select>
+          <select id="gev-scope">
+            <option value="">全部规则来源</option>
+            <option value="global">兜底止损（全局）</option>
+            <option value="product">特殊产品止损</option>
+            <option value="manual">人工删除检测</option>
+          </select>
+          <input id="gev-kw" type="text" placeholder="搜索账号/产品/规则/说明" style="min-width:190px">
+          <button class="btn sm" onclick="loadGuardEvents()">查询</button>
+          <button class="btn sm" onclick="exportGuardEvents()">导出 CSV</button>
+        </div>
+        <div class="tbl-wrap short">
+          <table>
+            <thead><tr>
+              <th style="width:136px">时间</th>
+              <th style="width:98px">事件</th>
+              <th>账号 / 产品</th>
+              <th style="width:128px">命中规则</th>
+              <th style="width:68px" class="right">ROI</th>
+              <th style="width:108px" class="right">保底变化</th>
+              <th style="width:90px">执行方</th>
+              <th>说明</th>
+            </tr></thead>
+            <tbody id="gev-body"><tr><td colspan="8" class="empty">点击「查询」加载止损事件流水</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-perf">
+      <div class="deck" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)">
+        <div class="card">
+          <header><h2>双窗消耗速度</h2><span class="tail">10 分钟 / 60 分钟 · 融合权重由反馈学习</span></header>
+          <div class="toolbar"><span class="hint" id="vel-sum"></span></div>
+          <div class="tbl-wrap short">
+            <table>
+              <thead><tr><th>账号</th>
+                <th class="right" style="width:108px">10 分钟</th>
+                <th class="right" style="width:108px">60 分钟</th>
+                <th class="right" style="width:96px">融合</th>
+                <th class="right" style="width:66px">权重</th>
+                <th class="right" style="width:66px">样本</th>
+                <th style="width:128px">更新</th></tr></thead>
+              <tbody id="vel"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <header><h2>产品步长系数</h2><span class="tail">越稳越激进</span></header>
+          <div class="toolbar"><span class="hint" id="param-sum"></span></div>
+          <div class="tbl-wrap short">
+            <table>
+              <thead><tr><th>产品</th>
+                <th class="right" style="width:76px">系数</th>
+                <th class="right" style="width:72px">连续达标</th>
+                <th class="right" style="width:150px">单次上限参考</th>
+                <th style="width:104px">更新</th>
+                <th style="width:150px">依据</th></tr></thead>
+              <tbody id="params"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-history">
+      <div class="deck">
+        <div class="card">
+          <header><h2>轮次摘要</h2><span class="tail" id="rounds-tail"></span></header>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th style="width:56px">轮次</th><th style="width:128px">执行时间</th>
+                <th style="width:60px" class="right">命中</th>
+                <th style="width:132px">操作</th><th>说明 / 明细</th></tr></thead>
+              <tbody id="rounds"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <header><h2>实时日志</h2><span class="tail">新 → 旧 · 最近 60 条</span></header>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-night">
+      <div class="card">
+        <header><h2>夜窗 00:30–08:30</h2><span class="tail" id="night-tail">仅开启 · 固定 500 · 不进模型</span></header>
+        <div class="pad" id="night"></div>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-settings">
+      <datalist id="known-products"></datalist>
+      <div class="deck" style="grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)">
+        <div class="card">
+          <header><h2>单账户当日上限</h2><span class="tail" id="dc-tail"></span></header>
+          <div class="setting" id="daycap"></div>
+        </div>
+        <div class="card">
+          <header><h2>兜底止损（全局默认规则）</h2><span class="tail" id="gc-tail"></span></header>
+          <div class="setting" id="guardcfg"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <header><h2>规则试算器</h2><span class="tail">输入产品名即时查看命中的 ROI 与止损规则（支持去括号后缀归一化）</span></header>
+        <div class="flt-bar">
+          <input id="sim-prod" list="known-products" placeholder="输入产品名，如 星际漫游（快小短线）" style="min-width:260px">
+          <input id="sim-spend" type="number" step="1" placeholder="可选：消耗（元）" style="width:130px">
+          <input id="sim-roi" type="number" step="0.01" placeholder="可选：ROI（如 0.35）" style="width:150px">
+          <button class="btn sm" onclick="runRuleSim()">立即试算</button>
+        </div>
+        <div class="sim-res dim2" id="sim-res" style="display:none"></div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <header>
+          <h2>特殊产品 ROI 规则</h2>
+          <span class="tail" id="pr-tail">加载中…</span>
+          <button class="btn on sm" id="pr-add-btn" style="margin-left:10px;display:none" onclick="openProductRuleModal(null)">+ 新增 ROI 规则</button>
+        </header>
+        <div class="tbl-wrap short">
+          <table>
+            <thead><tr>
+              <th style="width:52px">状态</th>
+              <th style="width:52px" class="right">优先</th>
+              <th>规则 / 匹配模式</th>
+              <th style="width:82px" class="right">消耗门槛</th>
+              <th style="width:94px" class="right">开启 ROI</th>
+              <th style="width:94px" class="right">增幅 ROI</th>
+              <th style="width:84px" class="right">开启预算</th>
+              <th style="width:82px" class="right">单品上限</th>
+              <th style="width:96px">隔离选项</th>
+              <th style="width:118px">操作</th>
+            </tr></thead>
+            <tbody id="pr-body"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <header>
+          <h2>特殊产品止损规则（留空字段自动继承上方兜底止损）</h2>
+          <span class="tail" id="gr-tail">加载中…</span>
+          <button class="btn on sm" id="gr-add-btn" style="margin-left:10px;display:none" onclick="openGuardRuleModal(null)">+ 新增止损规则</button>
+        </header>
+        <div class="tbl-wrap short">
+          <table>
+            <thead><tr>
+              <th style="width:52px">状态</th>
+              <th style="width:52px" class="right">优先</th>
+              <th>规则 / 匹配模式</th>
+              <th style="width:82px">动作</th>
+              <th style="width:116px" class="right">触发 / 恢复 ROI</th>
+              <th style="width:108px">触发窗口</th>
+              <th style="width:96px">恢复模式</th>
+              <th style="width:80px" class="right">重试 / 循环</th>
+              <th style="width:118px">操作</th>
+            </tr></thead>
+            <tbody id="gr-body"><tr><td colspan="9" class="empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <header><h2>余额预警</h2><span class="tail">模块已预留</span></header>
+        <div class="setting" id="wallet-alert"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot" id="foot"></div>
+</main>
+
+<div class="modal-mask" id="b-modal-mask" onclick="if(event.target===this)closeBatchModal()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bm-title">
+    <header>
+      <h3 id="bm-title">批量设置保底确认</h3>
+      <span class="chip" id="bm-cnt">0 户</span>
+      <span class="spacer"></span>
+      <button class="btn sm" onclick="closeBatchModal()">关闭</button>
+    </header>
+    <div class="mbody">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="seg" id="bm-modes">
+          <button class="sel" onclick="setBatchMode('target_fixed')">统一目标金额</button>
+          <button onclick="setBatchMode('delta_fixed')">统一加价幅度</button>
+          <button onclick="setBatchMode('custom')">逐户差异化</button>
+        </div>
+        <div id="bm-uniform-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="dim small" id="bm-uniform-lab">目标保底（元）：</span>
+          <input id="bm-uniform-val" type="number" step="100" min="100" placeholder="如 1500" style="width:120px"
+                 oninput="renderBatchModalRows()">
+          <span class="quick-chips" id="bm-quick-chips"></span>
+          <span class="dim2 small" id="bm-uniform-hint">首次开启最低 500 元</span>
+        </div>
+      </div>
+      <div class="mgrid">
+        <label>写入意图
+          <select id="bm-intent" onchange="renderBatchModalRows()">
+            <option value="SET_AT_LEAST">至少达到目标（推荐，安全幂等）</option>
+            <option value="SET_EXACT_IF_MATCH">严格匹配快照后设置</option>
+            <option value="ADD_DELTA">在现值基础上加价（仅已开户）</option>
+          </select>
+        </label>
+        <label>冲突策略（写前发现平台已改）
+          <select id="bm-conflict" onchange="renderBatchModalRows()">
+            <option value="abort_and_sync">中止并同步现值（推荐）</option>
+            <option value="skip_if_already_met">未达标则继续拉到目标</option>
+            <option value="reapply_delta">仍在平台新值上叠加（慎用）</option>
+          </select>
+        </label>
+        <label>平台动态下限策略
+          <select id="bm-floor" onchange="toggleBatchExtra()">
+            <option value="strict">严格拦截并返回建议值（推荐）</option>
+            <option value="auto_round_up_capped">容差内自动百元上取整重试</option>
+          </select>
+        </label>
+        <label id="bm-extra-wrap" style="display:none">自动上取整容差上限（元）
+          <input id="bm-extra" type="number" step="100" min="0" max="10000" value="300">
+        </label>
+        <label>最小增幅步长限制（0 不限）
+          <input id="bm-mindelta" type="number" step="100" min="0" max="10000" value="0" oninput="renderBatchModalRows()">
+        </label>
+        <label>备注（可选）
+          <input id="bm-note" type="text" maxlength="180" placeholder="如：放量加码">
+        </label>
+      </div>
+      <div class="tbl-wrap short" style="border:1px solid var(--line2);border-radius:8px">
+        <table>
+          <thead><tr>
+            <th>账号 / 产品</th>
+            <th style="width:108px" class="right">已知快照</th>
+            <th style="width:86px">状态</th>
+            <th style="width:118px">意图</th>
+            <th style="width:112px" class="right">输入金额</th>
+            <th style="width:100px" class="right">预计目标</th>
+            <th style="width:82px">允许重开</th>
+            <th>校验 / 提示</th>
+          </tr></thead>
+          <tbody id="bm-tbody"></tbody>
+        </table>
+      </div>
+      <div class="note" id="bm-warn"></div>
+    </div>
+    <footer>
+      <span class="small dim2" id="bm-foot-info"></span>
+      <span class="spacer"></span>
+      <button class="btn" onclick="closeBatchModal()">取消</button>
+      <button class="btn on" id="bm-submit-btn" onclick="submitBatchWrite()">确认入队执行</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-mask" id="rule-modal-mask" onclick="if(event.target===this)closeRuleModal()">
+  <div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="rm-title">
+    <header>
+      <h3 id="rm-title">规则编辑</h3>
+      <span class="spacer"></span>
+      <button class="btn sm" onclick="closeRuleModal()">关闭</button>
+    </header>
+    <div class="mbody" id="rm-body"></div>
+    <footer>
+      <span class="small dim2">保存后将在下一轮保底/兜底扫描生效，并自动记入审计日志</span>
+      <span class="spacer"></span>
+      <button class="btn" onclick="closeRuleModal()">取消</button>
+      <button class="btn on" id="rm-save-btn" onclick="saveRuleModal()">保存规则</button>
+    </footer>
+  </div>
+</div>
+
+<script src="/console-static/console_ui.js?v=init"></script>
+<script>
+/* ============ 基础工具 ============ */
+const esc = s => (s==null?'':String(s)).replace(/[&<>"']/g,
+  c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => (v==null?'—':v);
+const r0  = v => (v==null?'—':Math.round(v));
+const f3  = v => (v==null?'—':Number(v).toFixed(3));
+const f2  = v => (v==null?'—':Number(v).toFixed(2));
+/* 千分位；金额统一带 2 位小数 */
+function money(v, d){
+  if(v==null) return '—';
+  const n = Number(v);
+  if(!isFinite(n)) return '—';
+  return n.toLocaleString('zh-CN', {minimumFractionDigits:(d==null?2:d), maximumFractionDigits:(d==null?2:d)});
+}
+const IS_LOCAL = ['127.0.0.1','localhost','::1','[::1]'].includes(location.hostname);
+
+/* 账号名：核心增长-yk-产品-dzl-7r-编号-短线-N → 产品 · 编号-短线-N */
+function shortName(n){
+  return String(n==null?'':n).replace(/^核心增长-yk-/,'').replace(/-dzl-7r-/,' · ');
+}
+const ACT_CLS = {'开启':'t-open','增幅':'t-up','恢复':'t-restore','调降':'t-restore','取消':'t-restore'};
+function actCls(v){
+  const s = String(v||'');
+  if(ACT_CLS[s]) return ACT_CLS[s];
+  if(s.startsWith('手动开启') || s.startsWith('恢复')) return 't-open';
+  if(s.startsWith('手动增幅')) return 't-up';
+  if(s.includes('删除')) return 't-del';
+  return 't-mark';
+}
+const ACT_LABEL = {'开启':'开启','增幅':'增幅','恢复':'恢复','调降':'调降','取消':'取消'};
+
+/* actions 串拆分：账号 动作→金额 结果；解析失败原样展示 */
+function splitActs(s){
+  const out=[];
+  String(s==null?'':s).split(/[；;]/).forEach(raw=>{
+    const x=raw.trim();
+    if(!x || /^无操作$/.test(x)) return;
+    const m=x.match(/^(.+?)\s+(开启|增幅|恢复|调降|取消|标记[^\s]*)\s*(?:→\s*([\d,\.]+))?\s*(.*)$/);
+    if(!m){ out.push({name:x}); return; }
+    const tail=(m[4]||'').trim();
+    out.push({name:m[1].trim(), verb:m[2], amt:m[3], tail:tail,
+              ok: /成功|✅/.test(tail) ? true : (/失败|异常|❌|超时/.test(tail) ? false : null)});
+  });
+  return out;
+}
+function isMark(a){ return !a.verb; }
+/* 轮次说明：去掉与 actions 重复的尾部 */
+function roundNote(lr){
+  let n=String((lr&&lr.note)||'');
+  const a=String((lr&&lr.actions)||'');
+  if(a && n.includes(a)) n=n.replace(a,'');
+  return n.replace(/[。\s]+$/,'').trim();
+}
+
+/* ============ 标签页状态 ============ */
+const TABS = [
+  {id:'ops',      name:'操作明细'},
+  {id:'batch',    name:'批量保底'},
+  {id:'guard',    name:'ROI 兜底'},
+  {id:'perf',     name:'速度与参数'},
+  {id:'history',  name:'轮次与日志'},
+  {id:'night',    name:'夜窗'},
+  {id:'settings', name:'设置'},
+];
+const UI = {tab:'ops', opsType:'all', opsOnlyBad:false, opsKw:''};
+/* 顶部概览精简与卡片折叠记忆 */
+function applyOverviewFoldState(){
+  const compact = localStorage.getItem('ui.baodi.compactTop')==='1';
+  const oz = document.getElementById('overview-zone');
+  const cb = document.getElementById('compactTopBtn');
+  if(oz) oz.classList.toggle('compact', compact);
+  if(cb){ cb.classList.toggle('on', compact); cb.textContent = compact ? '展开概览' : '精简顶栏'; }
+  ['fund','latest'].forEach(k=>{
+    const folded = localStorage.getItem('ui.baodi.fold.'+k)==='1';
+    const card = document.getElementById(k+'-card');
+    const btn = document.getElementById(k+'-fold-btn');
+    if(card) card.classList.toggle('collapsed', folded);
+    if(btn) btn.textContent = folded ? '展开' : '收起';
+  });
+}
+function toggleCompactTop(){
+  const next = localStorage.getItem('ui.baodi.compactTop')!=='1';
+  localStorage.setItem('ui.baodi.compactTop', next?'1':'0');
+  applyOverviewFoldState();
+}
+function toggleCardFold(k){
+  const key = 'ui.baodi.fold.'+k;
+  localStorage.setItem(key, localStorage.getItem(key)==='1'?'0':'1');
+  applyOverviewFoldState();
+}
+function updateRoiHint(inpId, hintId){
+  const inp = document.getElementById(inpId), hint = document.getElementById(hintId);
+  if(!inp || !hint) return;
+  const r = ConsoleUI.formatRoiPct(inp.value);
+  hint.textContent = r.text;
+  hint.className = 'roi-pct-hint' + (r.warn ? ' warn' : '');
+}
+/* 支持 /?tab=guard 之类的深链，便于收藏某个视图 */
+(function(){
+  const q = new URLSearchParams(location.search).get('tab');
+  if(q && TABS.some(t=>t.id===q)) UI.tab = q;
+})();
+let DATA = null, NIGHT = null;
+
+function setTab(id){
+  UI.tab = id;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('sel', t.dataset.id===id));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on', p.id==='pane-'+id));
+  if(id==='batch') loadBatchAll(false);
+  if(id==='guard' && !UI.gevLoaded) loadGuardEvents();
+  if(id==='settings' && !UI.rulesLoaded) loadRules();
+}
+function tabsHTML(){
+  const d = DATA || {}, g = d.guard_watch||[], ops = d.ops||[], rs = d.rounds||[];
+  const bad = g.filter(x=>x.status==='failed').length;
+  const del = g.filter(x=>x.status==='deleted').length;
+  const badge = (n, cls) => n ? `<span class="b ${cls||''}">${n}</span>` : '';
+  const map = {
+    ops: badge(ops.length),
+    batch: badge(BATCH_ACTIVE_CNT, BATCH_ACTIVE_CNT ? '' : ''),
+    guard: badge(g.length, bad ? 'bad' : ''),
+    perf: '',
+    history: badge(rs.length),
+    night: badge(NIGHT && NIGHT.summary ? (NIGHT.summary.opened||0) : 0),
+    settings: '',
+  };
+  return TABS.map(t=>
+    `<button class="tab${UI.tab===t.id?' sel':''}" data-id="${t.id}" onclick="setTab('${t.id}')">${t.name}${map[t.id]||''}</button>`
+  ).join('');
+}
+
+/* ============ 顶栏 ============ */
+function taskEnabled(t){
+  const raw = (t&&t['Scheduled Task State'])||'';
+  if(raw) return /Enabled|已启用/i.test(raw);
+  return !/Disabled|已禁用/i.test((t&&t['Status'])||'');
+}
+function headerHTML(d){
+  const t = d.task||{}, on = taskEnabled(t);
+  const dot = document.getElementById('livedot');
+  if(dot){ dot.className = 'dot ' + (on ? 'on' : 'off'); }
+  const el = document.getElementById('livetxt');
+  if(el) el.textContent = on ? '自动保底 · 已启用' : '自动保底 · 已关闭';
+  document.getElementById('gen').textContent = d.generated_at || '—';
+  updateNextRun(t);
+}
+let NEXT_RUN = null;
+function parseTime(s){
+  if(!s) return null;
+  const m = String(s).match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if(!m) return null;
+  return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0));
+}
+function updateNextRun(t){
+  NEXT_RUN = parseTime(t && t['Next Run Time']);
+  renderNextRun();
+}
+function renderNextRun(){
+  const el = document.getElementById('nextrun');
+  if(!el) return;
+  if(!NEXT_RUN){ el.textContent = '下次运行 —'; return; }
+  const diff = NEXT_RUN - new Date();
+  const hh = String(NEXT_RUN.getHours()).padStart(2,'0');
+  const mm = String(NEXT_RUN.getMinutes()).padStart(2,'0');
+  if(diff <= 0){ el.innerHTML = `下次运行 <b class="mono">${hh}:${mm}</b> · <span class="warn">待触发</span>`; return; }
+  const s = Math.floor(diff/1000), m = Math.floor(s/60);
+  const left = m >= 60 ? `${Math.floor(m/60)} 时 ${m%60} 分` : `${m} 分 ${String(s%60).padStart(2,'0')} 秒`;
+  el.innerHTML = `下次运行 <b class="mono">${hh}:${mm}</b> · ${left}`;
+}
+setInterval(renderNextRun, 1000);
+
+/* 共享钱包余额分级（元）：<5 万 红 / 5~8 万 黄 / ≥8 万 绿 */
+const WALLET_RED_BELOW = 50000;
+const WALLET_GREEN_FROM = 80000;
+function walletLevel(v){
+  if(v==null || !isFinite(Number(v))) return '';
+  const n = Number(v);
+  if(n < WALLET_RED_BELOW) return 'wallet-red';
+  if(n < WALLET_GREEN_FROM) return 'wallet-amber';
+  return 'wallet-green';
+}
+
+/* ============ 关键指标 ============ */
+function renderHero(d){
+  const t=d.today||{}, m=d.model||{}, lr=d.latest_round||{}, w=d.wallet||{}, g=d.guard_watch||[];
+  const opsT=n=>n==null?'—':n;
+  const walOK = w.status==='ok';
+  const walTxt = w.shared_wallet==null ? '—' : money(w.shared_wallet, 3);
+  const walLv = walletLevel(w.shared_wallet);
+  const failed = g.filter(x=>x.status==='failed').length;
+  const deleted = g.filter(x=>x.status==='deleted').length;
+  const cells = [
+    {i:0, cls:'primary ' + (walOK?'':'alert') + ' ' + walLv,
+     k:'共享钱包余额',
+     v:`${walTxt}<small>元</small>`,
+     s: walOK
+        ? `采集 ${esc(w.t||'—')} · 账户 ${esc(w.acc_id||'—')} · ${esc(w.source==='day'?'日窗采集':(w.source==='manual'?'手动采集':'—'))}`
+        : `<span class="bad">${esc(w.status==='none'?'尚未采集':(w.status==='skipped'?'已跳过':'采集异常'))}</span>` +
+          (w.message?` · ${esc(w.message)}`:'')},
+    {i:1, k:'今日操作', v:`${opsT(t.ops)}<small>笔</small>`,
+     s:`共 ${opsT(t.rounds)} 轮 · ${esc((t.day||'').slice(5))}`},
+    {i:2, k:'最新轮次', v: (lr.no==null?'—':`第 ${lr.no}<small>轮</small>`),
+     s: lr.time ? `${esc(String(lr.time).slice(11))} · 命中 ${esc(num(lr.hits))} 个` : '—'},
+    {i:3, k:'兜底监控', cls: failed?'alert':'', v:`${g.length}<small>个</small>`,
+     s: failed ? `<span class="bad">失败 ${failed}</span>${deleted?` · 待恢复 ${deleted}`:''}`
+               : (deleted ? `<span class="warn">待恢复 ${deleted}</span> · 其余监控中` : '全部监控中')},
+    {i:4, k:'模型样本', v:`${opsT(m.train_n)}`,
+     s:`待回收 ${opsT(m.pending)} · 速度权重 ${f2(m.w_short)}`},
+  ];
+  const hero=document.getElementById('hero');
+  cells.forEach(c=>{
+    let tile=hero.children[c.i];
+    if(!tile){
+      tile=document.createElement('div');
+      tile.style.setProperty('--i', c.i);
+      tile.innerHTML='<div class="k"></div><div class="v num"></div><div class="s"></div>';
+      hero.appendChild(tile);
+    }
+    const cls=`tile ${c.cls||''}`;
+    if(tile.className!==cls) tile.className=cls;
+    // 保留卡片及未变化的内容，避免轮询重播入场动画。
+    [esc(c.k), c.v, c.s].forEach((html, i)=>{
+      const el=tile.children[i];
+      if(el.innerHTML!==html) el.innerHTML=html;
+    });
+  });
+}
+
+/* ============ 最新轮次 ============ */
+function latestHTML(d){
+  const lr=d.latest_round, lo=d.latest_op;
+  let h='';
+  if(lr){
+    const acts=splitActs(lr.actions||'');
+    const writes=acts.filter(a=>!isMark(a));
+    const marks =acts.filter(isMark);
+    const okN=writes.filter(a=>a.ok===true).length;
+    const badN=writes.filter(a=>a.ok===false).length;
+    const note=roundNote(lr);
+    h += `<div class="round-top">
+        <div class="round-no">${esc(lr.no)}<span>轮</span></div>
+        <div class="dim mono small">${esc(lr.time||'')}</div>
+        <div class="round-meta">
+          <span class="chip">命中 ${esc(num(lr.hits))}</span>
+          <span class="chip ${okN?'ok':''}">写入 ${writes.length}</span>
+          ${badN?`<span class="chip bad">失败 ${badN}</span>`:''}
+          ${marks.length?`<span class="chip warn">留痕 ${marks.length}</span>`:''}
+        </div>
+      </div>`;
+    document.getElementById('round-tail').textContent =
+      writes.length ? `${okN} 成功${badN?` / ${badN} 失败`:''}` : '本轮无写入';
+    if(note) h += `<div class="note">${esc(note)}</div>`;
+    if(!acts.length){
+      h += `<div class="empty">本轮未产生保底消耗操作</div>`;
+    }else{
+      h += '<ul class="acts">' + acts.map(a=>{
+        if(!a.verb) return `<li><span class="nm dim">${esc(a.name)}</span></li>`;
+        const cls = a.ok===false?'bad':(a.ok===true?'ok':'warn');
+        return `<li>
+          <span class="nm" title="${esc(a.name)}">${esc(shortName(a.name))}</span>
+          <span class="tag ${actCls(a.verb)}">${esc(a.verb)}</span>
+          ${a.amt?`<span class="amt num">→${esc(a.amt)}</span>`:''}
+          <span class="${cls} small">${esc(a.tail||'')}</span>
+        </li>`;
+      }).join('') + '</ul>';
+    }
+  } else {
+    document.getElementById('round-tail').textContent = '';
+    h = '<div class="empty">暂无轮次记录</div>';
+  }
+  if(lo){
+    h += `<div class="note" style="border-left-color:#3a3323;background:var(--ink)">
+      <span class="dim2">最近一条明细</span> ·
+      <span class="mono">#${esc(lo.day_seq)}</span>
+      <span class="mono">${esc(lo.time)}</span>
+      <span class="tag ${actCls(lo.type)}">${esc(lo.type)}</span>
+      ${esc(lo.name)} <span class="dim2">（${esc(lo.acc_id)}）</span>
+      ${lo.unwritten
+        ? '<span class="bad">未写入</span>'
+        : (lo.delta!=null
+            ? (lo.prev_amt==null ? `<span class="dim2">首开 ${esc(num(lo.amount))}</span>` : `<span class="delta num">Δ${lo.delta>0?'+':''}${esc(lo.delta)}</span>`)
+            : '<span class="dim2">—</span>')}
+      · <span class="${/成功/.test(lo.result||'')?'ok':'bad'}">${esc(lo.result)}</span>
+    </div>`;
+  }
+  return h;
+}
+
+/* ============ 运行控制 ============ */
+function controlHTML(d){
+  const t=d.task||{}, sp=d.strategy_params||{}, on=taskEnabled(t);
+  const labels={conservative:'保守',neutral:'中性',aggressive:'激进'};
+  const order=['conservative','neutral','aggressive'];
+  const cur=d.strategy||'neutral';
+  const perms = d.permissions || {};
+  const canTask = ('task' in perms) ? !!perms.task : IS_LOCAL;
+  const canStrat = ('strategy' in perms) ? !!perms.strategy : !!d.local_write;
+  const seg = order.map(k=>{
+    const sel=(k===cur);
+    return `<button class="s-${k} ${sel?'sel':''}"${(sel||!canStrat)?' disabled':''} onclick="setStrategy('${k}')">${labels[k]}</button>`;
+  }).join('');
+  const rows = [
+    ['自动任务', `${on?'<span class="chip ok">已启用</span>':'<span class="chip bad">已关闭</span>'}
+                 ${canTask
+                   ? `<button class="btn ${on?'off':'on'}" onclick="toggleTask(${on?'false':'true'})">${on?'关闭':'开启'}</button>`
+                   : '<span class="dim2 small">无启停权限</span>'}`],
+    ['增幅策略', `<div class="seg">${seg}</div>`],
+    ['task'],
+    ['ROI 线', `开启 ≥ <b class="num">${esc(f2(d.roi_min))}</b> · 增幅/训练 ≥ <b class="num">${esc(f2(d.roi_min_inc))}</b>
+                <div class="dim2 small">破线一律判负，速度不可补偿</div>`],
+    ['单账户上限', `<b class="num ro">${esc(num(d.day_cap))}</b> <span class="dim small">元 · 代码默认 ${esc(num(d.day_cap_default))}</span>
+                   <div class="dim2 small">在「设置」页修改，下一轮生效</div>`],
+  ];
+  return rows.map(([k,v])=>{
+    if(k==='task'){
+      return `<div class="row"><div class="lab">调度</div><div class="val small">
+        下次 <span class="mono">${esc(t['Next Run Time']||'—')}</span><br>
+        <span class="dim2">上次 <span class="mono">${esc(t['Last Run Time']||'—')}</span> · ${lastResult(t['Last Result'])}</span>
+        <div class="dim2" style="margin-top:3px">${esc(d.window_text||'—')}</div>
+      </div></div>`;
+    }
+    return `<div class="row"><div class="lab">${k}</div><div class="val">${v}</div></div>`;
+  }).join('');
+}
+
+/* 计划任务返回码转可读文案（原始值是 Windows 的 267xxx 状态码） */
+function lastResult(raw){
+  const s = String(raw==null?'':raw).trim();
+  if(!s || s==='—' || s==='-') return '<span class="dim2">无记录</span>';
+  const map = {
+    '0':        ['成功', 'ok'],
+    '267009':   ['运行中', 'warn'],
+    '267011':   ['尚未运行', 'dim2'],
+    '267014':   ['用户终止', 'bad'],
+    '267010':   ['正在被占用', 'warn'],
+    '267012':   ['已排队', 'dim2'],
+  };
+  const hit = map[s];
+  if(hit) return `<span class="${hit[1]}">${hit[0]}</span> <span class="dim2 mono">(${esc(s)})</span>`;
+  return `<span class="dim2 mono">${esc(s)}</span>`;
+}
+
+/* ============ 操作明细 ============ */
+function opsFiltered(d){
+  const all=d.ops||[];
+  const kw=(UI.opsKw||'').trim().toLowerCase();
+  return all.filter(o=>{
+    const typ = o.type || '';
+    const isMarkRow = typ.startsWith('标记');
+    const isManualRow = typ.includes('手动');
+    const isSyncRow = typ.startsWith('同步');
+    if(UI.opsType==='mark' && !isMarkRow) return false;
+    if(UI.opsType==='write' && (isMarkRow || isSyncRow)) return false;
+    if(UI.opsType==='开启' && typ!=='开启') return false;
+    if(UI.opsType==='增幅' && typ!=='增幅') return false;
+    if(UI.opsType==='manual' && !isManualRow) return false;
+    if(UI.opsType==='sync' && !isSyncRow) return false;
+    if(UI.opsOnlyBad && !/失败|异常|❌/.test(o.result||'')) return false;
+    if(kw){
+      const hay = `${o.acc_id||''} ${o.name||''} ${o.product||''} ${typ} ${o.result||''}`.toLowerCase();
+      if(!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+}
+function opsToolsHTML(d){
+  const opt=(v,label)=>`<button class="${UI.opsType===v?'sel':''}" onclick="setOpsFilter('${v}')">${label}</button>`;
+  return `<div class="seg">${opt('all','全部')}${opt('write','写入')}${opt('开启','开启')}${opt('增幅','增幅')}${opt('manual','手动')}${opt('sync','同步')}${opt('mark','留痕')}</div>
+    <label class="chk"><input type="checkbox" ${UI.opsOnlyBad?'checked':''}
+      onchange="UI.opsOnlyBad=this.checked;renderOps()">只看失败</label>`;
+}
+function setOpsFilter(v){ UI.opsType=v; renderOps(); }
+function renderOps(){
+  if(!DATA) return;
+  document.getElementById('ops-tools').innerHTML = opsToolsHTML(DATA);
+  const rows = opsFiltered(DATA);
+  const totEl = document.getElementById('ops-total-cnt');
+  if(totEl) totEl.textContent = `共 ${(DATA.ops||[]).length} 条（新 → 旧）`;
+  document.getElementById('ops-tail').textContent = `${rows.length} / ${(DATA.ops||[]).length} 条`;
+  if(!rows.length){
+    document.getElementById('ops').innerHTML =
+      '<tr><td colspan="10" class="empty">没有符合条件的记录</td></tr>';
+    return;
+  }
+  document.getElementById('ops').innerHTML = rows.map(o=>{
+    const isMarkRow=(o.type||'').startsWith('标记');
+    const isUnwritten=Boolean(o.unwritten);
+    const tagCls = isMarkRow ? 't-mark' : actCls(o.type);
+    let range;
+    if(isMarkRow){
+      range = `<span class="dim">${esc(o.amount_raw)}</span>`;
+    }else if(isUnwritten){
+      if(o.intended_target!=null){
+        range = `${o.prev_amt==null?'<span class="dim2">无</span>':esc(o.prev_amt)} → <span class="bad num">${esc(o.intended_target)}</span><span class="dim2">（未写入）</span>`;
+      }else if(o.amount!=null){
+        range = `<span class="dim2">未写入</span><span class="dim">（页面 ${esc(o.amount)}）</span>`;
+      }else{
+        range = `<span class="dim2">未写入</span>`;
+      }
+    }else{
+      range = `${o.prev_amt==null?'<span class="dim2">无</span>':esc(o.prev_amt)} → <b class="num">${esc(num(o.amount))}</b>`;
+    }
+    /* 首开不叫「幅度」，避免把首次金额误读成调整量；未写入失败行不显示幅度/首开 */
+    const delta = (isMarkRow || isUnwritten) ? '<span class="dim2">—</span>'
+      : (o.prev_amt==null
+          ? '<span class="chip">首开</span>'
+          : (o.delta==null
+              ? '<span class="dim2">—</span>'
+              : `<span class="delta num">${o.delta>0?'+':''}${esc(o.delta)}</span>`));
+    const gap = o.gap_min==null
+      ? '<span class="dim2">首条</span>'
+      : `${esc(o.gap_min)} 分${o.gate?`<span class="dim2"> / 门槛 ${esc(o.gate)} 分</span>`:''}`;
+    const resCls = /成功/.test(o.result||'')?'ok':(/失败|异常|❌/.test(o.result||'')?'bad':'warn');
+    return `<tr>
+      <td class="mono dim">${esc(o.day_seq)}</td>
+      <td class="mono small nowrap">${esc(o.time)}</td>
+      <td><span class="tag ${tagCls}">${esc(o.type)}</span></td>
+      <td class="acc" title="${esc(o.name)}（${esc(o.acc_id)}）· ${esc(o.product||'')}">
+        <span class="nm">${esc(shortName(o.name))}</span>
+        <div class="small dim2 mono"><span class="copyable" data-copy="${esc(o.acc_id)}" data-copy-label="账号ID">${esc(o.acc_id)}</span></div></td>
+      <td class="right mono small">${range}</td>
+      <td class="right mono">${delta}</td>
+      <td class="right mono">${esc(num(o.spend))}</td>
+      <td class="right mono">${esc(f3(o.roi))}</td>
+      <td class="right mono small">${gap}</td>
+      <td class="small ${resCls}">${esc(o.result)}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============ ROI 兜底 ============ */
+const G_STATUS = {watching:{t:'监控中',c:'chip'}, deleted:{t:'已删除待恢复',c:'chip warn'},
+                  restored:{t:'已恢复',c:'chip ok'}, failed:{t:'失败',c:'chip bad'}};
+const G_ORDER = {failed:0, deleted:1, watching:2, restored:3};
+function guardSorted(d){
+  return (d.guard_watch||[]).slice().sort((a,b)=>{
+    const oa=G_ORDER[a.status], ob=G_ORDER[b.status];
+    if(oa!==ob) return (oa==null?9:oa)-(ob==null?9:ob);
+    const ra=(a.roi==null?9:Number(a.roi)), rb=(b.roi==null?9:Number(b.roi));
+    if(ra!==rb) return ra-rb;
+    return String(a.acc_id).localeCompare(String(b.acc_id));
+  });
+}
+function guardToolsHTML(d){
+  const g=d.guard_watch||[];
+  const cnt=s=>g.filter(x=>x.status===s).length;
+  return `<span class="chip">监控中 ${cnt('watching')}</span>
+    <span class="chip warn">待恢复 ${cnt('deleted')}</span>
+    <span class="chip ok">已恢复 ${cnt('restored')}</span>
+    <span class="chip ${cnt('failed')?'bad':''}">失败 ${cnt('failed')}</span>
+    <span class="sp"></span>
+    <span class="dim2 small">按风险排序 · 触发线 ${esc(f2((d.guard_cfg||{}).trigger))} / 恢复线 ${esc(f2((d.guard_cfg||{}).recover))}</span>`;
+}
+function renderGuard(){
+  if(!DATA) return;
+  if(UI.tab==='guard' && !UI.gevLoaded) loadGuardEvents();
+  document.getElementById('guard-tools').innerHTML = guardToolsHTML(DATA);
+  const rows = guardSorted(DATA);
+  document.getElementById('guard-tail').textContent = `${rows.length} 个账号`;
+  if(!rows.length){
+    document.getElementById('guard').innerHTML =
+      '<tr><td colspan="10" class="empty">暂无纳入监控的账号（今日有保底后自动登记）</td></tr>';
+    return;
+  }
+  document.getElementById('guard').innerHTML = rows.map(x=>{
+    const st=G_STATUS[x.status]||{t:x.status||'—',c:'chip'};
+    return `<tr>
+      <td><span class="${st.c}">${esc(st.t)}</span></td>
+      <td class="acc" title="${esc(x.name)}（${esc(x.acc_id)}）">
+        <span class="nm">${esc(shortName(x.name))}</span>
+        <div class="small dim2 mono"><span class="copyable" data-copy="${esc(x.acc_id)}" data-copy-label="账号ID">${esc(x.acc_id)}</span> ${esc(x.product||'')}</div></td>
+      <td class="right mono">${esc(num(x.amount))}</td>
+      <td class="right mono">${esc(num(x.spend))}</td>
+      <td class="right mono">${esc(f3(x.roi))}</td>
+      <td class="right mono dim">${esc(f3(x.trigger_roi))}</td>
+      <td class="mono small dim">${esc(x.trigger_at||'—')}</td>
+      <td class="mono small dim">${esc(x.deleted_at||'—')}</td>
+      <td class="mono small dim">${esc(x.restored_at||'—')}</td>
+      <td class="small dim2">${esc(x.note||'')}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============ 速度 / 参数 ============ */
+function perfHTML(d){
+  const m=d.model||{}, vs=d.velocity||[], err=m.vel_err||{}, ps=d.params||[], sp=d.strategy_params||{};
+  document.getElementById('vel-sum').innerHTML =
+    `融合权重（短窗占比）<b class="num">${esc(f2(m.w_short))}</b> · 预测误差 短 ${esc(f3(err.short))} / 长 ${esc(f3(err.long))} · 观测账号 <b class="num">${vs.length}</b>`;
+  document.getElementById('vel').innerHTML = vs.length ? vs.map(v=>`<tr>
+      <td class="acc" title="${esc(v.name)}（${esc(v.acc_id)}）">
+        <span class="nm">${esc(shortName(v.name)||v.acc_id)}</span>
+        <div class="small dim2 mono">${esc(v.acc_id)}</div></td>
+      <td class="right mono">${esc(r0(v.v_short))}</td>
+      <td class="right mono">${esc(r0(v.v_long))}</td>
+      <td class="right mono"><b>${esc(r0(v.v))}</b></td>
+      <td class="right mono dim">${esc(f2(v.w))}</td>
+      <td class="right mono dim">${esc(num(v.samples))}</td>
+      <td class="mono small dim">${esc(v.t||'—')}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="7" class="empty">暂无滚动样本（脚本运行后逐轮填充）</td></tr>';
+
+  document.getElementById('param-sum').innerHTML =
+    `策略 <b>${esc(sp.name||d.strategy||'—')}</b> · 单次比例 <b class="num">${esc(num(sp.step_ratio_cap))}</b>
+     · 系数 <b class="num">${esc(num(sp.cap_mul_min))}~${esc(num(sp.cap_mul_max))}</b>
+     · 达标 ×<b class="num">${esc(num(sp.cap_mul_up))}</b> / 破线 ×<b class="num">${esc(num(sp.cap_mul_down))}</b>
+     · ROI余量加成 0~+<b class="num">${esc(f2(sp.roi_bonus_max))}</b>
+       <span class="dim2">（余量≥${esc(f2(sp.roi_bonus_full_margin))} 拉满，上限×${esc(f2(sp.roi_cap_factor_max))}）</span>
+     · 间隔 ${esc(num(sp.gate_floor))}~${esc(num(sp.gate_ceil))} 分`;
+  document.getElementById('params').innerHTML = ps.length ? ps.map(p=>`<tr>
+      <td>${esc(p.product)}</td>
+      <td class="right mono"><b>${esc(f2(p.cap_mul))}</b></td>
+      <td class="right mono">${esc(num(p.streak))}</td>
+      <td class="right mono small dim">基数 1k→+${esc(num(p.cap_1k))} · 3k→+${esc(num(p.cap_3k))}</td>
+      <td class="mono small dim">${esc(p.updated_at||'—')}</td>
+      <td class="small dim2">${esc(p.note||'')}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="6" class="empty">暂无产品系数（模型按产品反馈写入后显示）</td></tr>';
+}
+
+/* ============ 轮次 / 日志 ============ */
+function renderHistory(d){
+  const rs=d.rounds||[];
+  document.getElementById('rounds-tail').textContent = `${rs.length} 轮（新 → 旧）`;
+  document.getElementById('rounds').innerHTML = rs.length ? rs.map(r=>{
+    const acts=splitActs(r.actions||'');
+    const writes=acts.filter(a=>!isMark(a));
+    const okN=writes.filter(a=>a.ok===true).length;
+    const badN=writes.filter(a=>a.ok===false).length;
+    const note=roundNote(r);
+    const opCell = writes.length
+      ? `<span class="chip ${okN?'ok':''}">成功 ${okN}</span>${badN?` <span class="chip bad">失败 ${badN}</span>`:''}`
+      : '<span class="dim2">—</span>';
+    const shown=acts.slice(0,4);
+    let detail='';
+    if(acts.length){
+      detail = shown.map(a=>{
+        if(!a.verb) return `<div class="small dim">${esc(a.name)}</div>`;
+        return `<div class="small">
+          <span class="tag ${actCls(a.verb)}">${esc(a.verb)}</span>
+          <span class="mono">${esc(shortName(a.name))}</span>
+          ${a.amt?`<span class="amt">→${esc(a.amt)}</span>`:''}
+          ${a.tail?` <span class="${a.ok===false?'bad':(a.ok===true?'ok':'warn')}">${esc(a.tail)}</span>`:''}
+        </div>`;
+      }).join('');
+      if(acts.length>shown.length) detail += `<div class="dim2 small">另有 ${acts.length-shown.length} 条</div>`;
+    }
+    return `<tr>
+      <td class="mono">${esc(r.no)}</td>
+      <td class="mono small nowrap">${esc(r.time)}</td>
+      <td class="right mono">${esc(num(r.hits))}</td>
+      <td>${opCell}</td>
+      <td>${note?`<div class="dim2 small" style="margin-bottom:4px">${esc(note)}</div>`:''}${detail}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="5" class="empty">暂无轮次</td></tr>';
+
+  const logs=d.log||[];
+  document.getElementById('log').innerHTML = logs.length ? logs.map(x=>{
+    const m=String(x).match(/^(\[[^\]]+\])\s?(.*)$/);
+    const ts=m?m[1]:'', body=m?m[2]:String(x);
+    let cls='';
+    if(/异常|失败|错误|✖/.test(body)) cls='bad2';
+    else if(/成功|已完成|轮完成/.test(body)) cls='ok2';
+    else if(/标记|止损|兜底|余额查看/.test(body)) cls='warn2';
+    return `<div class="ln"><span class="ts">${esc(ts)}</span><span class="${cls}">${esc(body)}</span></div>`;
+  }).join('') : '<div class="empty">暂无日志</div>';
+}
+
+/* ============ 夜窗 ============ */
+function nightHTML(n){
+  const el=document.getElementById('night');
+  if(!n || !n.day){
+    document.getElementById('night-tail').textContent = '仅开启 · 固定 500 · 不进模型';
+    el.innerHTML = '<div class="empty">暂无夜窗数据（00:30–08:30 运行后显示）</div>';
+    return;
+  }
+  const s=n.summary||{};
+  const peak = s.peak_hour==null?'—':`${String(s.peak_hour).padStart(2,'0')}:00 · ${r0(s.peak_spend)} 元`;
+  document.getElementById('night-tail').textContent =
+    `${n.day} · ${num(s.rounds)} 轮 · 开启 ${num(s.opened)} · 涉及 ${num(s.accounts)} 个账号`;
+  const tiles = [
+    ['成功开启', `${num(s.opened)}<small>个</small>`, '固定 500 元'],
+    ['涉及账号', `${num(s.accounts)}<small>个</small>`, '当夜有记录'],
+    ['夜窗轮次', `${num(s.rounds)}<small>轮</small>`, '00:30–08:30'],
+    ['当前 ROI', f3(s.last_roi), s.last_roi!=null && s.last_roi < 0.80 ? '<span class="bad">低于 0.80</span>' : '最近一小时'],
+    ['峰值时段', peak, '消耗最高'],
+  ];
+  const kpi = '<div class="hero" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:14px">'
+    + tiles.map((c,i)=>`<div class="tile" style="--i:${i}"><div class="k">${c[0]}</div>
+        <div class="v num" style="font-size:24px">${c[1]}</div><div class="s">${c[2]}</div></div>`).join('')
+    + '</div>';
+
+  const hourly = (n.hourly||[]).map(h=>{
+    const dr = h.d_roi==null?'—':((h.d_roi>=0?'+':'')+Number(h.d_roi).toFixed(3));
+    const cls = h.d_roi==null?'dim2':(h.d_roi>=0?'ok':'bad');
+    return `<tr>
+      <td class="mono">${String(h.hour).padStart(2,'0')}:00</td>
+      <td class="right mono">${r0(h.spend)}</td>
+      <td class="right mono dim">${r0(h.cum)}</td>
+      <td class="right mono">${f3(h.roi)}</td>
+      <td class="right mono ${cls}">${dr}</td>
+      <td class="right mono">${num(h.opened)}</td>
+      <td class="right mono dim2">${num(h.frames)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" class="empty">暂无分时快照</td></tr>';
+
+  const ops = (n.ops||[]).map(o=>{
+    const res=String(o.result||'');
+    const cls=res.indexOf('✅')===0?'ok':(res.indexOf('⚠️')===0?'warn':'bad');
+    return `<tr>
+      <td class="mono dim">${esc(o.no)}</td>
+      <td class="mono small nowrap">${esc(o.t)}</td>
+      <td class="acc" title="${esc(o.name)}（${esc(o.acc_id)}）">
+        <span class="nm">${esc(shortName(o.name))}</span>
+        <div class="small dim2 mono">${esc(o.acc_id)}</div></td>
+      <td class="right mono">${esc(num(o.spend))}</td>
+      <td class="right mono">${esc(f3(o.roi))}</td>
+      <td class="right mono"><b>${esc(num(o.amount))}</b></td>
+      <td class="small ${cls}">${esc(res)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" class="empty">暂无夜窗操作</td></tr>';
+
+  const rounds = (n.rounds||[]).map(r=>`<tr>
+      <td class="mono">${esc(r.no)}</td>
+      <td class="mono small nowrap">${esc(r.t)}</td>
+      <td class="right mono">${esc(num(r.hits))}</td>
+      <td class="right mono">${esc(num(r.opened))}</td>
+      <td class="small dim2">${esc(r.note||'')}</td>
+    </tr>`).join('') || '<tr><td colspan="5" class="empty">暂无夜窗轮次</td></tr>';
+
+  el.innerHTML = kpi
+    + '<div class="deck" style="grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)">'
+    + `<div class="card" style="background:var(--panel2)">
+         <header><h2>分时消耗与 ROI</h2><span class="tail">整点聚合</span></header>
+         <div class="tbl-wrap short"><table>
+           <thead><tr><th style="width:66px">小时</th><th class="right">消耗增量</th>
+             <th class="right">累计</th><th class="right">ROI</th>
+             <th class="right">较上小时</th><th class="right">开启</th><th class="right">采样</th></tr></thead>
+           <tbody>${hourly}</tbody></table></div>
+       </div>`
+    + `<div class="card" style="background:var(--panel2)">
+         <header><h2>夜窗轮次</h2><span class="tail">最近 12 轮</span></header>
+         <div class="tbl-wrap short"><table>
+           <thead><tr><th style="width:56px">轮次</th><th style="width:124px">时间</th>
+             <th class="right" style="width:60px">命中</th>
+             <th class="right" style="width:60px">开启</th><th>说明</th></tr></thead>
+           <tbody>${rounds}</tbody></table></div>
+       </div>`
+    + '</div>'
+    + `<div class="card" style="margin-top:12px;background:var(--panel2)">
+         <header><h2>夜窗操作</h2><span class="tail">最近 40 条（旧 → 新）</span></header>
+         <div class="tbl-wrap short"><table>
+           <thead><tr><th style="width:48px">#</th><th style="width:124px">时间</th><th>账号</th>
+             <th class="right" style="width:92px">消耗</th><th class="right" style="width:70px">ROI</th>
+             <th class="right" style="width:84px">金额</th><th style="width:200px">结果</th></tr></thead>
+           <tbody>${ops}</tbody></table></div>
+       </div>`;
+}
+
+/* ============ 设置 ============ */
+function settingsBusy(){
+  const a=document.activeElement;
+  return !!(a && a.closest && a.closest('#pane-settings') && /INPUT|SELECT|TEXTAREA/.test(a.tagName));
+}
+function renderSettings(d){
+  if(settingsBusy()) return;   /* 正在输入时不覆盖，避免每 8 秒刷新打断编辑 */
+  const perms = d.permissions || {};
+  const canDc = ('daycap' in perms) ? !!perms.daycap : !!d.local_write;
+  const canGc = ('guard' in perms || 'rules' in perms) ? !!(perms.guard || perms.rules) : !!d.local_write;
+  const disDc = canDc ? '' : ' disabled';
+  const disGc = canGc ? '' : ' disabled';
+  document.getElementById('dc-tail').innerHTML = `当前生效 <b class="ro num">${esc(num(d.day_cap))}</b> 元${canDc?'':'<span class="ro"> · 只读</span>'}`;
+  document.getElementById('daycap').innerHTML =
+    `<div class="field">
+       <label>单账户当日上限（元）
+         <input id="dc-val" type="number" min="500" max="100000" step="100" value="${esc(d.day_cap==null?'':d.day_cap)}"${disDc}>
+       </label>
+       <button class="btn" onclick="saveDayCap()"${disDc}>保存</button>
+     </div>
+     <div class="hint">
+       超过该值的目标一律跳过：常规增幅、平台下限自动上调后的取整值、兜底恢复金额。<br>
+       只限制写入，<b>不会下调已有保底</b>；代码默认 <b class="num">${esc(num(d.day_cap_default))}</b> 元，保存后下一轮生效。
+     </div>`;
+
+  const c=d.guard_cfg||{};
+  const hm=m=>String(Math.floor(Number(m||0)/60)%24).padStart(2,'0')+':'+String(Number(m||0)%60).padStart(2,'0');
+  const sel=v=>(c.restore_mode===v?' selected':'');
+  document.getElementById('gc-tail').innerHTML = `下一轮生效 · 支持跨午夜${canGc?'':'<span class="ro"> · 只读</span>'}`;
+  document.getElementById('guardcfg').innerHTML =
+    `<div class="field" style="flex-wrap:wrap">
+       <label><span>触发 ROI (&lt;)<span class="roi-pct-hint" id="g-trig-h"></span></span>
+         <input id="g-trig" type="number" step="0.01" min="0.01" max="5" style="width:82px" value="${esc(c.trigger!=null?c.trigger:0.73)}" oninput="updateRoiHint('g-trig','g-trig-h')"${disGc}>
+       </label>
+       <label><span>恢复 ROI (&ge;)<span class="roi-pct-hint" id="g-rec-h"></span></span>
+         <input id="g-rec" type="number" step="0.01" min="0.01" max="5" style="width:82px" value="${esc(c.recover!=null?c.recover:0.80)}" oninput="updateRoiHint('g-rec','g-rec-h')"${disGc}>
+       </label>
+       <label>触发窗口
+         <span style="display:flex;align-items:center;gap:6px">
+           <input id="g-ws" type="time" value="${hm(c.win_start_min)}"${disGc}> ~
+           <input id="g-we" type="time" value="${hm(c.win_end_min)}"${disGc}>
+         </span>
+       </label>
+       <label>日窗恢复金额
+         <select id="g-mode"${disGc}>
+           <option value="tier"${sel('tier')}>按消耗分档 500/1000/1500</option>
+           <option value="base"${sel('base')}>沿用被删金额（受上限约束）</option>
+           <option value="none"${sel('none')}>不自动恢复</option>
+         </select>
+       </label>
+       <label>重试次
+         <input id="g-tries" type="number" min="1" max="5" style="width:58px" value="${esc(c.max_tries!=null?c.max_tries:3)}"${disGc}>
+       </label>
+       <label>同日循环
+         <input id="g-cyc" type="number" min="0" max="5" style="width:58px" value="${esc(c.max_cycles!=null?c.max_cycles:1)}"${disGc}>
+       </label>
+       <button class="btn" onclick="saveGuardCfg()"${disGc}>保存</button>
+     </div>
+     <div class="hint">
+       当前：<b>${esc(c.desc||'—')}</b> · 适用于全部未命中特殊产品止损规则的账号；夜窗仅删不恢复。
+     </div>`;
+  updateRoiHint('g-trig','g-trig-h');
+  updateRoiHint('g-rec','g-rec-h');
+
+  const a=d.wallet_alert||{};
+  document.getElementById('wallet-alert').innerHTML =
+    `<div class="hint"><b>${esc(a.message||'暂无预警状态')}</b><br>
+      随日窗收尾或手动余额采集检查（非全天实时）；无效采集不触发通知，发送失败下轮重试（至少间隔 10 分钟）。余额与通知状态保存在本地数据库。</div>`;
+  if(UI.tab==='settings' && !UI.rulesLoaded) loadRules();
+}
+async function saveDayCap(){
+  const el=document.getElementById('dc-val');
+  const v=((el&&el.value)||'').trim();
+  if(!v){ ConsoleUI.toast('请输入上限金额', 'warn'); return; }
+  try{
+    const r=await fetch('/api/guarantee/daycap/set?value='+encodeURIComponent(v),{method:'POST'});
+    const j=await r.json();
+    ConsoleUI.toast(j.message||(j.ok?'当日上限已保存':'保存失败'), j.ok?'ok':'err');
+    await tick(true);
+  }catch(e){ ConsoleUI.toast('保存失败：'+e, 'err'); }
+}
+async function saveGuardCfg(){
+  const payload={
+    trigger: document.getElementById('g-trig').value,
+    recover: document.getElementById('g-rec').value,
+    win_start: document.getElementById('g-ws').value,
+    win_end: document.getElementById('g-we').value,
+    restore_mode: document.getElementById('g-mode').value,
+    max_tries: document.getElementById('g-tries').value,
+    max_cycles: document.getElementById('g-cyc').value,
+  };
+  try{
+    const r=await fetch('/api/guarantee/guard/set',{
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload),
+    });
+    const j=await r.json();
+    ConsoleUI.toast(j.message||(j.ok?'兜底止损配置已保存':'保存失败'), j.ok?'ok':'err');
+    await tick(true);
+    await loadRules();
+  }catch(e){ ConsoleUI.toast('保存失败：'+e, 'err'); }
+}
+
+/* ============ Phase 2：规则中心 & 止损事件日志 ============ */
+let RULES_DATA = null;
+let RULE_MODAL_KIND = null; /* 'product' | 'guard' */
+let EDIT_PR_ID = null, EDIT_GR_ID = null;
+const MT_LABEL = {canonical:'归一化', exact:'精确', prefix:'前缀', contains:'包含'};
+const AM_LABEL = {delete:'止损删除', monitor_only:'仅监控', exempt:'豁免不止损'};
+const RM_LABEL = {tier:'分档', base:'沿用被删', none:'不恢复'};
+const EV_LABEL = {
+  delete_ok:['删除成功','chip ok'], delete_fail:['删除失败','chip bad'], delete_giveup:['放弃转人工','chip bad'],
+  restore_ok:['恢复成功','chip ok'], restore_fail:['恢复失败','chip bad'], restore_giveup:['恢复放弃','chip bad'],
+  rearm_watch:['重入监控','chip'], trigger_warn:['仅监控告警','chip warn'],
+  manual_delete:['人工删除','chip bad'], manual_reopen:['手动重开','chip warn'],
+  model_penalty:['模型惩罚','chip'], eval_skip:['跳过/豁免','chip'],
+};
+const fmtMin = m => m==null ? '' : String(Math.floor(Number(m)/60)%24).padStart(2,'0')+':'+String(Number(m)%60).padStart(2,'0');
+function canEditRules(){
+  const p=(DATA&&DATA.permissions)||{};
+  return ('rules' in p) ? !!p.rules : !!(DATA&&DATA.local_write);
+}
+async function loadRules(){
+  try{
+    const r=await fetch('/api/guarantee/rules',{cache:'no-store'});
+    if(!r.ok) return;
+    RULES_DATA = await r.json();
+    UI.rulesLoaded = true;
+    const dl=document.getElementById('known-products');
+    if(dl) dl.innerHTML=(RULES_DATA.products||[]).map(p=>`<option value="${esc(p)}">`).join('');
+    renderRulesTables();
+  }catch(e){}
+}
+function renderRulesTables(){
+  if(!RULES_DATA) return;
+  const can=canEditRules();
+  const prAdd = document.getElementById('pr-add-btn');
+  const grAdd = document.getElementById('gr-add-btn');
+  if(prAdd) prAdd.style.display = can ? 'inline-flex' : 'none';
+  if(grAdd) grAdd.style.display = can ? 'inline-flex' : 'none';
+  const prs=RULES_DATA.product_rules||[];
+  const prTail=document.getElementById('pr-tail');
+  if(prTail) prTail.textContent=`共 ${prs.length} 条（全局默认：消耗>${(RULES_DATA.defaults||{}).spend_min}，ROI≥${(RULES_DATA.defaults||{}).roi_min}）`;
+  const prBody=document.getElementById('pr-body');
+  if(prBody){
+    prBody.innerHTML = prs.length ? prs.map(x=>`<tr>
+      <td><span class="chip ${x.enabled?'ok':''}">${x.enabled?'启用':'停用'}</span></td>
+      <td class="right mono">${esc(x.priority)}</td>
+      <td><b>${esc(x.name)}</b> <span class="chip">${esc(MT_LABEL[x.match_type]||x.match_type)}</span>
+          <span class="mono small dim">${esc(x.match_pattern)}</span>
+          ${x.note?`<div class="small dim2">${esc(x.note)}</div>`:''}</td>
+      <td class="right mono">&gt;${esc(x.spend_min)}</td>
+      <td class="right mono">${esc(x.roi_open_op)}${esc(f2(x.roi_min_open))}</td>
+      <td class="right mono">${esc(x.roi_inc_op)}${esc(f2(x.roi_min_inc!=null?x.roi_min_inc:x.roi_min_open))}</td>
+      <td class="right mono">${x.open_amount!=null?esc(x.open_amount):'<span class="dim2">分档</span>'}</td>
+      <td class="right mono">${x.day_cap_override!=null?esc(x.day_cap_override):'<span class="dim2">全局</span>'}</td>
+      <td class="small dim2">${x.exclude_from_model?'不进模型':'进模型'}${x.apply_to_night?' · 含夜窗':''}</td>
+      <td>${can?`<button class="btn sm" onclick="editProductRule(${x.id})">编辑</button>
+                 <button class="btn sm off" onclick="delProductRule(${x.id})">删除</button>`:'<span class="dim2 small">只读</span>'}</td>
+    </tr>`).join('') : '<tr><td colspan="10" class="empty">暂无特殊产品 ROI 规则</td></tr>';
+  }
+  const grs=RULES_DATA.guard_rules||[], g=RULES_DATA.global_guard||{};
+  const grTail=document.getElementById('gr-tail');
+  if(grTail) grTail.textContent=`共 ${grs.length} 条特殊规则`;
+  const grBody=document.getElementById('gr-body');
+  if(grBody){
+    const inh=(v,gv,fn)=>v!=null?`<b>${esc(fn?fn(v):v)}</b>`:`<span class="dim2">${esc(fn?fn(gv):gv)}(继承)</span>`;
+    grBody.innerHTML = grs.length ? grs.map(x=>{
+      const win = (x.win_start_min!=null && x.win_end_min!=null)
+        ? `<b>${fmtMin(x.win_start_min)}-${fmtMin(x.win_end_min)}</b>`
+        : `<span class="dim2">${fmtMin(g.win_start_min)}-${fmtMin(g.win_end_min)}(继承)</span>`;
+      const cls = x.action_mode==='exempt'?'chip':(x.action_mode==='monitor_only'?'chip warn':'chip bad');
+      return `<tr>
+        <td><span class="chip ${x.enabled?'ok':''}">${x.enabled?'启用':'停用'}</span></td>
+        <td class="right mono">${esc(x.priority)}</td>
+        <td><b>${esc(x.name)}</b> <span class="chip">${esc(MT_LABEL[x.match_type]||x.match_type)}</span>
+            <span class="mono small dim">${esc(x.match_pattern)}</span>
+            ${x.note?`<div class="small dim2">${esc(x.note)}</div>`:''}</td>
+        <td><span class="${cls}">${esc(AM_LABEL[x.action_mode]||x.action_mode)}</span></td>
+        <td class="right mono small">${x.action_mode==='exempt'?'—':`${inh(x.trigger_roi,g.trigger_roi,f2)} / ${inh(x.recover_roi,g.recover_roi,f2)}`}</td>
+        <td class="mono small">${x.action_mode==='exempt'?'—':win}</td>
+        <td class="small">${x.action_mode==='exempt'?'—':inh(x.restore_mode,g.restore_mode,v=>RM_LABEL[v]||v)}</td>
+        <td class="right mono small">${x.action_mode==='exempt'?'—':`${inh(x.max_tries,g.max_tries)}/${inh(x.max_cycles,g.max_cycles)}`}</td>
+        <td>${can?`<button class="btn sm" onclick="editGuardRule(${x.id})">编辑</button>
+                   <button class="btn sm off" onclick="delGuardRule(${x.id})">删除</button>`:'<span class="dim2 small">只读</span>'}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="9" class="empty">暂无特殊产品止损规则（全部走兜底止损）</td></tr>';
+  }
+}
+function closeRuleModal(){
+  RULE_MODAL_KIND = null;
+  document.getElementById('rule-modal-mask').classList.remove('on');
+}
+function openProductRuleModal(x){
+  if(!canEditRules()){ ConsoleUI.toast('当前账号无规则管理权限', 'warn'); return; }
+  RULE_MODAL_KIND = 'product';
+  EDIT_PR_ID = x ? x.id : null;
+  const r = x || {match_type:'canonical',priority:100,spend_min:5,roi_min_open:0.25,roi_open_op:'>',roi_inc_op:'>',open_amount:500,enabled:1,exclude_from_model:1,apply_to_night:0};
+  const opt=(cur,list)=>list.map(([v,t])=>`<option value="${v}"${cur===v?' selected':''}>${t}</option>`).join('');
+  document.getElementById('rm-title').textContent = EDIT_PR_ID ? `编辑特殊产品 ROI 规则 #${EDIT_PR_ID}` : '新增特殊产品 ROI 规则';
+  document.getElementById('rm-save-btn').textContent = EDIT_PR_ID ? '保存修改' : '新增 ROI 规则';
+  document.getElementById('rm-body').innerHTML = `<div class="mgrid">
+    <label>规则名称<input id="pf-name" value="${esc(r.name||'')}" placeholder="留空同匹配名"></label>
+    <label>匹配模式<select id="pf-mt">${opt(r.match_type,[['canonical','归一化（去括号后缀）'],['exact','精确'],['prefix','前缀'],['contains','包含']])}</select></label>
+    <label>匹配产品名<input id="pf-pat" list="known-products" value="${esc(r.match_pattern||'')}" placeholder="如 星际漫游"></label>
+    <label>优先级（小优先）<input id="pf-prio" type="number" value="${esc(r.priority)}"></label>
+    <label>消耗门槛 (&gt;)<input id="pf-spend" type="number" step="0.1" value="${esc(r.spend_min)}"></label>
+    <label>开启比较符<select id="pf-oop">${opt(r.roi_open_op,[['>=','≥'],['>','>']])}</select></label>
+    <label><span>开启 ROI（小数）<span class="roi-pct-hint" id="pf-oroi-h"></span></span><input id="pf-oroi" type="number" step="0.01" value="${esc(r.roi_min_open!=null?r.roi_min_open:'')}" oninput="updateRoiHint('pf-oroi','pf-oroi-h')"></label>
+    <label><span>增幅 ROI（留空同开启）<span class="roi-pct-hint" id="pf-iroi-h"></span></span><input id="pf-iroi" type="number" step="0.01" value="${esc(r.roi_min_inc!=null?r.roi_min_inc:'')}" oninput="updateRoiHint('pf-iroi','pf-iroi-h')"></label>
+    <label>固定开启预算（留空分档）<input id="pf-open" type="number" step="100" value="${esc(r.open_amount!=null?r.open_amount:'')}"></label>
+    <label>单品上限（留空全局）<input id="pf-cap" type="number" step="100" value="${esc(r.day_cap_override!=null?r.day_cap_override:'')}"></label>
+    <label>备注<input id="pf-note" value="${esc(r.note||'')}"></label>
+    <div style="display:flex;align-items:center;gap:16px;padding-top:18px;flex-wrap:wrap">
+      <label class="chk" style="flex-direction:row"><input id="pf-en" type="checkbox"${r.enabled?' checked':''}>启用</label>
+      <label class="chk" style="flex-direction:row"><input id="pf-exm" type="checkbox"${r.exclude_from_model?' checked':''}>排除出模型训练</label>
+    </div>
+  </div>`;
+  updateRoiHint('pf-oroi','pf-oroi-h');
+  updateRoiHint('pf-iroi','pf-iroi-h');
+  document.getElementById('rule-modal-mask').classList.add('on');
+  setTimeout(()=>{ try{ document.getElementById('pf-pat').focus(); }catch(e){} }, 20);
+}
+function editProductRule(id){
+  const x=((RULES_DATA&&RULES_DATA.product_rules)||[]).find(r=>r.id===id);
+  if(x) openProductRuleModal(x);
+}
+async function saveProductRule(){
+  const body={
+    id: EDIT_PR_ID,
+    name: document.getElementById('pf-name').value.trim(),
+    match_type: document.getElementById('pf-mt').value,
+    match_pattern: document.getElementById('pf-pat').value.trim(),
+    priority: document.getElementById('pf-prio').value,
+    spend_min: document.getElementById('pf-spend').value,
+    roi_open_op: document.getElementById('pf-oop').value,
+    roi_min_open: document.getElementById('pf-oroi').value,
+    roi_min_inc: document.getElementById('pf-iroi').value,
+    open_amount: document.getElementById('pf-open').value,
+    day_cap_override: document.getElementById('pf-cap').value,
+    enabled: document.getElementById('pf-en').checked,
+    exclude_from_model: document.getElementById('pf-exm').checked,
+    note: document.getElementById('pf-note').value.trim(),
+  };
+  try{
+    const r=await fetch('/api/guarantee/rules/product/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await r.json();
+    ConsoleUI.toast(j.message||(j.ok?'ROI 规则已保存':'保存失败'), j.ok?'ok':'err');
+    if(j.ok){ closeRuleModal(); await loadRules(); }
+  }catch(e){ ConsoleUI.toast('保存失败：'+e, 'err'); }
+}
+async function delProductRule(id){
+  const x=((RULES_DATA&&RULES_DATA.product_rules)||[]).find(r=>r.id===id);
+  const ok = await ConsoleUI.confirmDialog({
+    title: '删除特殊产品 ROI 规则',
+    message: `确认删除规则「${(x&&x.name)||('#'+id)}」？`,
+    detail: '删除后该产品将回落使用全局默认入场与增幅 ROI 门槛。',
+    confirmText: '确认删除',
+    danger: true,
+  });
+  if(!ok) return;
+  try{
+    const r=await fetch('/api/guarantee/rules/product/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+    const j=await r.json();
+    ConsoleUI.toast(j.message||(j.ok?'已删除':'删除失败'), j.ok?'ok':'err');
+    await loadRules();
+  }catch(e){ ConsoleUI.toast('删除失败：'+e, 'err'); }
+}
+function openGuardRuleModal(x){
+  if(!canEditRules()){ ConsoleUI.toast('当前账号无规则管理权限', 'warn'); return; }
+  RULE_MODAL_KIND = 'guard';
+  EDIT_GR_ID = x ? x.id : null;
+  const r = x || {match_type:'canonical',priority:100,action_mode:'delete',enabled:1};
+  const opt=(cur,list)=>list.map(([v,t])=>`<option value="${v}"${(cur||'')===v?' selected':''}>${t}</option>`).join('');
+  document.getElementById('rm-title').textContent = EDIT_GR_ID ? `编辑特殊产品止损规则 #${EDIT_GR_ID}` : '新增特殊产品止损规则';
+  document.getElementById('rm-save-btn').textContent = EDIT_GR_ID ? '保存修改' : '新增止损规则';
+  document.getElementById('rm-body').innerHTML = `<div class="mgrid">
+    <label>规则名称<input id="gf-name" value="${esc(r.name||'')}" placeholder="留空同匹配名"></label>
+    <label>匹配模式<select id="gf-mt">${opt(r.match_type,[['canonical','归一化（去括号后缀）'],['exact','精确'],['prefix','前缀'],['contains','包含']])}</select></label>
+    <label>匹配产品名<input id="gf-pat" list="known-products" value="${esc(r.match_pattern||'')}" placeholder="如 星际探索"></label>
+    <label>优先级<input id="gf-prio" type="number" value="${esc(r.priority)}"></label>
+    <label>动作模式<select id="gf-am">${opt(r.action_mode,[['delete','止损删除'],['monitor_only','仅监控告警（不删）'],['exempt','豁免不止损']])}</select></label>
+    <label><span>触发 ROI（留空继承）<span class="roi-pct-hint" id="gf-trig-h"></span></span><input id="gf-trig" type="number" step="0.01" value="${esc(r.trigger_roi!=null?r.trigger_roi:'')}" oninput="updateRoiHint('gf-trig','gf-trig-h')"></label>
+    <label><span>恢复 ROI（留空继承）<span class="roi-pct-hint" id="gf-rec-h"></span></span><input id="gf-rec" type="number" step="0.01" value="${esc(r.recover_roi!=null?r.recover_roi:'')}" oninput="updateRoiHint('gf-rec','gf-rec-h')"></label>
+    <label>窗口开始（留空继承）<input id="gf-ws" type="time" value="${fmtMin(r.win_start_min)}"></label>
+    <label>窗口结束（留空继承）<input id="gf-we" type="time" value="${fmtMin(r.win_end_min)}"></label>
+    <label>恢复模式<select id="gf-rm">${opt(r.restore_mode,[['','继承兜底'],['tier','分档'],['base','沿用被删'],['none','不自动恢复']])}</select></label>
+    <label>备注<input id="gf-note" value="${esc(r.note||'')}"></label>
+    <div style="display:flex;align-items:center;padding-top:18px">
+      <label class="chk" style="flex-direction:row"><input id="gf-en" type="checkbox"${r.enabled?' checked':''}>启用该规则</label>
+    </div>
+  </div>`;
+  updateRoiHint('gf-trig','gf-trig-h');
+  updateRoiHint('gf-rec','gf-rec-h');
+  document.getElementById('rule-modal-mask').classList.add('on');
+  setTimeout(()=>{ try{ document.getElementById('gf-pat').focus(); }catch(e){} }, 20);
+}
+function editGuardRule(id){
+  const x=((RULES_DATA&&RULES_DATA.guard_rules)||[]).find(r=>r.id===id);
+  if(x) openGuardRuleModal(x);
+}
+function saveRuleModal(){
+  if(RULE_MODAL_KIND==='product') return saveProductRule();
+  if(RULE_MODAL_KIND==='guard') return saveGuardRule();
+}
+async function saveGuardRule(){
+  const body={
+    id: EDIT_GR_ID, scope:'product',
+    name: document.getElementById('gf-name').value.trim(),
+    match_type: document.getElementById('gf-mt').value,
+    match_pattern: document.getElementById('gf-pat').value.trim(),
+    priority: document.getElementById('gf-prio').value,
+    action_mode: document.getElementById('gf-am').value,
+    trigger_roi: document.getElementById('gf-trig').value,
+    recover_roi: document.getElementById('gf-rec').value,
+    win_start: document.getElementById('gf-ws').value,
+    win_end: document.getElementById('gf-we').value,
+    restore_mode: document.getElementById('gf-rm').value,
+    enabled: document.getElementById('gf-en').checked,
+    note: document.getElementById('gf-note').value.trim(),
+  };
+  try{
+    const r=await fetch('/api/guarantee/rules/guard/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await r.json();
+    ConsoleUI.toast(j.message||(j.ok?'止损规则已保存':'保存失败'), j.ok?'ok':'err');
+    if(j.ok){ closeRuleModal(); await loadRules(); }
+  }catch(e){ ConsoleUI.toast('保存失败：'+e, 'err'); }
+}
+async function delGuardRule(id){
+  const x=((RULES_DATA&&RULES_DATA.guard_rules)||[]).find(r=>r.id===id);
+  const ok = await ConsoleUI.confirmDialog({
+    title: '删除特殊产品止损规则',
+    message: `确认删除止损规则「${(x&&x.name)||('#'+id)}」？`,
+    detail: '删除后该产品将回落至全局兜底止损规则。',
+    confirmText: '确认删除',
+    danger: true,
+  });
+  if(!ok) return;
+  try{
+    const r=await fetch('/api/guarantee/rules/guard/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+    const j=await r.json();
+    ConsoleUI.toast(j.message||(j.ok?'已删除':'删除失败'), j.ok?'ok':'err');
+    await loadRules();
+  }catch(e){ ConsoleUI.toast('删除失败：'+e, 'err'); }
+}
+async function runRuleSim(){
+  const prod=document.getElementById('sim-prod').value.trim();
+  if(!prod){ ConsoleUI.toast('请输入产品名', 'warn'); return; }
+  const q=new URLSearchParams({product:prod});
+  const sp=document.getElementById('sim-spend').value.trim();
+  const roi=document.getElementById('sim-roi').value.trim();
+  if(sp) q.set('spend',sp);
+  if(roi) q.set('roi',roi);
+  const r=await fetch('/api/guarantee/rules/test?'+q.toString());
+  const j=await r.json();
+  const box=document.getElementById('sim-res');
+  if(!j.ok){ box.style.display='block'; box.textContent=j.message||'试算失败'; return; }
+  const res=j.result, pr=res.product_rule, gr=res.guard_rule;
+  let h=`归一化产品名：<b class="mono">${esc(res.canonical)}</b> · 生效单品上限：<b class="mono">${esc(res.effective_day_cap)}</b> 元<br>`;
+  h += pr
+    ? `命中 ROI 规则：<span class="chip ok">${esc(pr.name)}</span>（消耗&gt;${esc(pr.spend_min)}，开启 ROI ${esc(pr.roi_open_op)}${esc(f2(pr.roi_min_open))}，开启预算 ${pr.open_amount!=null?esc(pr.open_amount)+' 元':'分档'}）<br>`
+    : `命中 ROI 规则：<span class="chip">全局默认</span>（未命中特殊产品规则）<br>`;
+  h += `命中止损规则：<span class="chip ${gr.scope==='product'?'warn':''}">${esc(gr.name)}</span>（模式：${esc(AM_LABEL[gr.action_mode]||gr.action_mode)}，触发&lt;${esc(f2(gr.trigger_roi))}，恢复≥${esc(f2(gr.recover_roi))}，窗口 ${fmtMin(gr.win_start_min)}-${fmtMin(gr.win_end_min)}）`;
+  if(res.sim){
+    h += `<br>模拟判定：入场 <b>${res.sim.passes_entry?'✅ 达标':'❌ 未达标'}</b> · 增幅 <b>${res.sim.passes_growth?'✅ 达标':'❌ 未达标'}</b> · 首次开启预算 <b>${esc(res.sim.open_amount)}</b> 元`;
+  }
+  box.innerHTML=h; box.style.display='block';
+}
+function _gevQuery(){
+  const q=new URLSearchParams();
+  const d=document.getElementById('gev-date')?.value||'';
+  const t=document.getElementById('gev-type')?.value||'';
+  const s=document.getElementById('gev-scope')?.value||'';
+  const k=(document.getElementById('gev-kw')?.value||'').trim();
+  if(d) q.set('d',d);
+  if(t) q.set('event_type',t);
+  if(s) q.set('rule_scope',s);
+  if(k) q.set('keyword',k);
+  return q;
+}
+async function loadGuardEvents(){
+  try{
+    const q=_gevQuery(); q.set('limit','120');
+    const r=await fetch('/api/guarantee/guard/events?'+q.toString(),{cache:'no-store'});
+    if(!r.ok) return;
+    const j=await r.json();
+    UI.gevLoaded = true;
+    document.getElementById('gev-tail').textContent=`显示 ${(j.items||[]).length} / 共 ${j.total||0} 条（新 → 旧）`;
+    const body=document.getElementById('gev-body');
+    body.innerHTML=(j.items&&j.items.length)?j.items.map(it=>{
+      const [lbl,cls]=EV_LABEL[it.event_type]||[it.event_type,'chip'];
+      const amt=(it.amount_before==null&&it.amount_after==null)?'—':`${num(it.amount_before)} → ${num(it.amount_after)}`;
+      return `<tr>
+        <td class="mono small dim">${esc(it.ts)}</td>
+        <td><span class="${cls}">${esc(lbl)}</span></td>
+        <td class="small"><b>${esc(shortName(it.acc_name)||it.acc_id)}</b><div class="dim2 mono">${esc(it.acc_id)} ${esc(it.product||'')}</div></td>
+        <td class="small">${esc(it.rule_name||'—')}<div class="dim2">${esc(it.rule_scope||'')}</div></td>
+        <td class="right mono">${esc(f3(it.roi))}</td>
+        <td class="right mono small">${esc(amt)}</td>
+        <td class="small dim2 mono">${esc(it.actor||'')}</td>
+        <td class="small dim2">${esc(it.message||'')}</td>
+      </tr>`;
+    }).join(''):'<tr><td colspan="8" class="empty">暂无符合条件的止损事件记录</td></tr>';
+  }catch(e){}
+}
+function exportGuardEvents(){
+  window.open('/api/guarantee/guard/events/export?'+_gevQuery().toString(),'_blank');
+}
+
+/* ============ Phase 3：批量保底（外部账户平台 × 本地台账 + FIFO 队列 + OCC） ============ */
+let BATCH_DATA = null;
+let BATCH_ORDER = 'desc';
+let BATCH_ONLY_SEL = false;
+let BATCH_SEL = new Map();        /* acc_id -> item snapshot */
+let BATCH_MODE = 'target_fixed';  /* target_fixed | delta_fixed | custom */
+let BATCH_CUSTOM = new Map();     /* acc_id -> {mode, val} */
+let BATCH_REOPEN = new Set();     /* acc_id */
+let BATCH_OPEN_JOB_ID = null;
+let BATCH_OPEN_JOB = null;
+let BATCH_ACTIVE_CNT = 0;
+let BATCH_WAS_ACTIVE = false;
+let BATCH_LOADED = false;
+
+const B_JOB_ST = {
+  queued:['排队中','chip'], running:['执行中','chip info'], done:['已完成','chip ok'],
+  partial:['部分完成','chip warn'], failed:['失败','chip bad'],
+};
+const B_ITEM_ST = {
+  queued:['排队中','chip'], running:['执行中','chip info'], success:['成功','chip ok'],
+  prechecked:['已同步','chip ok'], skipped_already_met:['已达标跳过','chip'],
+  conflict_synced:['冲突已同步','chip warn'], conflict_deleted:['已删需重开','chip warn'],
+  failed_below_floor:['低于下限','chip bad'], failed:['失败','chip bad'],
+};
+const B_INTENT_LBL = {SET_AT_LEAST:'至少达到', SET_EXACT_IF_MATCH:'严格匹配', ADD_DELTA:'现值加价'};
+const B_FRESH_LBL = {fresh:'12分内', stale:'12-60分', old:'超60分', unknown:'无今日记录'};
+
+function canManual(){
+  const p = (DATA && DATA.permissions) || {};
+  return ('manual' in p) ? !!p.manual : !!(DATA && DATA.local_write);
+}
+function fmtBytes(n){
+  const v = Number(n||0);
+  if(!isFinite(v) || v <= 0) return '0 B';
+  if(v >= 1048576) return (v/1048576).toFixed(2)+' MB';
+  if(v >= 1024) return (v/1024).toFixed(1)+' KB';
+  return Math.round(v)+' B';
+}
+function toggleBatchOrder(){
+  BATCH_ORDER = (BATCH_ORDER==='desc') ? 'asc' : 'desc';
+  const btn = document.getElementById('b-order-btn');
+  if(btn) btn.textContent = (BATCH_ORDER==='desc') ? '↓' : '↑';
+  loadBatchAccounts(false);
+}
+function resetBatchFilters(){
+  ['b-kw','b-prod','b-nick'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  const st = document.getElementById('b-status'); if(st) st.value='all';
+  const so = document.getElementById('b-sort'); if(so) so.value='charge';
+  const all = document.getElementById('b-all'); if(all) all.checked=false;
+  const os = document.getElementById('b-only-sel'); if(os) os.checked=false;
+  BATCH_ONLY_SEL = false;
+  BATCH_ORDER = 'desc';
+  const ob = document.getElementById('b-order-btn'); if(ob) ob.textContent='↓';
+  loadBatchAccounts(false);
+}
+function onBatchRowClick(e, aid){
+  if(e.target.closest('input,button,a,[data-copy]')) return;
+  toggleBatchRow(aid, !BATCH_SEL.has(String(aid)));
+}
+async function loadBatchAll(forceTouniu){
+  BATCH_LOADED = true;
+  await Promise.all([loadBatchAccounts(!!forceTouniu), loadBatchQueueAndJobs()]);
+}
+async function loadBatchAccounts(force){
+  const fbtn = document.getElementById('b-force-btn');
+  if(force && fbtn){ fbtn.disabled = true; fbtn.textContent = '刷新中…'; }
+  try{
+    const q = new URLSearchParams();
+    if(force) q.set('force','1');
+    if(document.getElementById('b-all')?.checked) q.set('include_all','1');
+    const kw = (document.getElementById('b-kw')?.value||'').trim();
+    const prod = document.getElementById('b-prod')?.value||'';
+    const nick = document.getElementById('b-nick')?.value||'';
+    const st = document.getElementById('b-status')?.value||'all';
+    const sort = document.getElementById('b-sort')?.value||'charge';
+    if(kw) q.set('keyword', kw);
+    if(prod) q.set('product', prod);
+    if(nick) q.set('nick', nick);
+    if(st) q.set('status', st);
+    q.set('sort', sort);
+    q.set('order', BATCH_ORDER);
+    const r = await fetch('/api/guarantee/accounts?'+q.toString(), {cache:'no-store'});
+    if(r.status===401){ window.top.location.href='/login'; return; }
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    BATCH_DATA = await r.json();
+    _syncBatchSelectOptions(BATCH_DATA);
+    _refreshBatchSelection(BATCH_DATA);
+    renderBatchAccounts();
+  }catch(e){
+    const al = document.getElementById('b-alert');
+    if(al){ al.className='b-alert on err'; al.textContent='加载账户耦合数据失败：'+e; }
+  }finally{
+    if(force && fbtn){ fbtn.disabled = false; fbtn.textContent = '刷新外部账户平台'; }
+  }
+}
+function _syncBatchSelectOptions(d){
+  if(!d || !d.ok) return;
+  const fill = (id, list, allLbl) => {
+    const sel = document.getElementById(id);
+    if(!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">${allLbl}</option>` +
+      (list||[]).map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(v)}</option>`).join('');
+  };
+  fill('b-prod', d.products, '全部产品');
+  fill('b-nick', d.nicks, '全部投手');
+}
+function _refreshBatchSelection(d){
+  if(!d || !d.ok) return;
+  const byId = new Map((d.items||[]).map(it=>[String(it.acc_id), it]));
+  for(const [aid] of Array.from(BATCH_SEL.entries())){
+    const fresh = byId.get(aid);
+    if(!fresh) continue;
+    if(fresh.baodi_status==='pending') BATCH_SEL.delete(aid);
+    else BATCH_SEL.set(aid, fresh);
+  }
+}
+function renderBatchAccounts(){
+  const d = BATCH_DATA;
+  const tbody = document.getElementById('b-tbody');
+  const tail = document.getElementById('b-tail');
+  const al = document.getElementById('b-alert');
+  if(!d || !tbody) return;
+  const msgs = [];
+  if(!d.ok && d.error) msgs.push({cls:'err', txt:d.error});
+  if(d.test_mode) msgs.push({cls:'warn', txt:'当前为 TEST_MODE=True 测试模式：仅允许查看与只读预检，真实保底写入会被服务端拦截。'});
+  if(d.cache && d.cache.warning) msgs.push({cls:'warn', txt:d.cache.warning});
+  if(al){
+    if(msgs.length){
+      al.className = 'b-alert on ' + (msgs.some(m=>m.cls==='err')?'err':'warn');
+      al.innerHTML = msgs.map(m=>esc(m.txt)).join('<br>');
+    }else{
+      al.className = 'b-alert'; al.textContent = '';
+    }
+  }
+  const s = d.summary || {}, c = d.cache || {};
+  if(tail){
+    const cTag = c.refreshing ? '外部账户平台后台刷新中…'
+      : (c.stale ? `外部账户平台旧缓存(${c.age_sec||0}s)`
+      : (c.cached ? `外部账户平台缓存 ${c.updated_at||''} (${c.age_sec||0}s)` : `外部账户平台实时 ${c.updated_at||''}`));
+    tail.textContent = `显示 ${s.matched||0} / 共 ${s.total||0} 户（已开 ${s.open||0} · 未开 ${s.unopened||0} · 已删 ${s.deleted||0} · 在途 ${s.pending||0}） · ${cTag}`;
+  }
+  const rawItems = d.items || [];
+  const items = BATCH_ONLY_SEL ? rawItems.filter(it=>BATCH_SEL.has(String(it.acc_id))) : rawItems;
+  if(!items.length){
+    tbody.innerHTML = `<tr><td colspan="8" class="empty">${BATCH_ONLY_SEL?'当前筛选结果中没有已选账户':(d.ok?'没有符合筛选条件的账户':'暂无账户数据')}</td></tr>`;
+    updateBatchSelBar();
+    return;
+  }
+  tbody.innerHTML = items.map(it=>{
+    const aid = String(it.acc_id);
+    const isPend = it.baodi_status==='pending';
+    const isSel = BATCH_SEL.has(aid);
+    const fCls = 'f-' + (it.freshness||'unknown');
+    const fTit = B_FRESH_LBL[it.freshness] || '';
+    let bCell = '';
+    if(it.baodi_amount != null){
+      bCell += `<span class="fdot ${fCls}" title="快照新鲜度：${esc(fTit)}"></span><b class="amt num">${esc(it.baodi_amount)}</b> <span class="dim2 small">元</span>`;
+    }else if(it.baodi_status==='deleted'){
+      bCell += `<span class="chip warn">已止损删除</span>`;
+    }else{
+      bCell += `<span class="fdot f-unknown"></span><span class="dim2">未开启</span>`;
+    }
+    if(it.baodi_uncertain) bCell += ` <span class="chip bad" title="上次保存回显不符或超时，建议先预检">不确定</span>`;
+    if(isPend) bCell += ` <span class="chip info" title="任务 ${esc(it.pending_job_id||'')}">排队中 ${esc(it.pending_by||'')}</span>`;
+    if(it.baodi_updated_at){
+      bCell += `<div class="small dim2 mono">${esc(it.baodi_updated_at)} · ${esc(it.baodi_op_type||'')}</div>`;
+    }
+    const roiTxt = it.roi_touniu_pct!=null
+      ? `<span class="mono" title="对应小数 ${esc(f3(it.roi_touniu))}">${esc(f2(it.roi_touniu_pct))}%</span>`
+      : '<span class="dim2">—</span>';
+    const flTxt = it.known_floor!=null
+      ? `<b class="warn mono">${esc(Math.round(it.known_floor))}</b><div class="small dim2 mono">${esc((it.known_floor_at||'').slice(11))}</div>`
+      : '<span class="dim2">—</span>';
+    let rCell = it.product_rule_name
+      ? `<span class="chip ok" title="开启 ROI ${esc(it.product_rule_open_roi)}">${esc(it.product_rule_name)}</span>`
+      : '<span class="dim2 small">全局 ROI</span>';
+    if(it.guard_rule_scope==='product'){
+      const gCls = it.guard_action_mode==='exempt'?'chip':(it.guard_action_mode==='monitor_only'?'chip warn':'chip bad');
+      rCell += ` <span class="${gCls}">${esc(it.guard_rule_name)}</span>`;
+    }
+    rCell += `<div class="small dim2">上限 <span class="mono">${esc(it.effective_day_cap)}</span></div>`;
+    const trCls = isPend ? 'row-pend' : ('row-click' + (isSel ? ' row-sel' : ''));
+    return `<tr class="${trCls}"${isPend?'':` onclick="onBatchRowClick(event,'${esc(aid)}')"`}>
+      <td><input type="checkbox" ${isSel?'checked':''} ${isPend?'disabled':''}
+                 onchange="toggleBatchRow('${esc(aid)}', this.checked)"></td>
+      <td class="acc" title="${esc(it.acc_name)}（${esc(aid)}）">
+        <span class="nm">${esc(shortName(it.acc_name)||aid)}</span>
+        <div class="small dim2"><span class="mono copyable" data-copy="${esc(aid)}" data-copy-label="账号ID">${esc(aid)}</span>${it.product?' · '+esc(it.product):''}${it.nick_name?' · '+esc(it.nick_name):''}</div>
+      </td>
+      <td class="right mono">${it.charge!=null?esc(money(it.charge,2)):'<span class="dim2">—</span>'}</td>
+      <td class="right">${roiTxt}</td>
+      <td class="right mono">${it.balance!=null?esc(money(it.balance,2)):'<span class="dim2">—</span>'}</td>
+      <td>${bCell}</td>
+      <td class="right">${flTxt}</td>
+      <td>${rCell}</td>
+    </tr>`;
+  }).join('');
+  updateBatchSelBar();
+}
+function toggleBatchRow(aid, checked){
+  const items = (BATCH_DATA && BATCH_DATA.items) || [];
+  const it = items.find(x=>String(x.acc_id)===String(aid));
+  if(checked && it && it.baodi_status!=='pending') BATCH_SEL.set(String(aid), it);
+  else BATCH_SEL.delete(String(aid));
+  renderBatchAccounts();
+}
+function toggleBatchAll(checked){
+  const items = (BATCH_DATA && BATCH_DATA.items) || [];
+  items.forEach(it=>{
+    if(it.baodi_status==='pending') return;
+    const aid = String(it.acc_id);
+    if(checked) BATCH_SEL.set(aid, it);
+    else BATCH_SEL.delete(aid);
+  });
+  renderBatchAccounts();
+}
+function clearBatchSel(){
+  BATCH_SEL.clear();
+  BATCH_CUSTOM.clear();
+  BATCH_REOPEN.clear();
+  BATCH_ONLY_SEL = false;
+  const os = document.getElementById('b-only-sel'); if(os) os.checked = false;
+  renderBatchAccounts();
+}
+function updateBatchSelBar(){
+  const bar = document.getElementById('b-selbar');
+  const cnt = document.getElementById('b-selcnt');
+  const sum = document.getElementById('b-selsum');
+  const chk = document.getElementById('b-check-all');
+  const arr = Array.from(BATCH_SEL.values());
+  if(bar) bar.classList.toggle('on', arr.length > 0);
+  if(cnt) cnt.textContent = String(arr.length);
+  if(sum){
+    const openN = arr.filter(x=>x.baodi_status==='open').length;
+    const unN = arr.filter(x=>x.baodi_status==='unopened').length;
+    const delN = arr.filter(x=>x.baodi_status==='deleted').length;
+    const oldN = arr.filter(x=>x.freshness==='old').length;
+    sum.textContent = `（已开 ${openN} · 未开 ${unN}${delN?' · 已删 '+delN:''}${oldN?' · 超60分快照 '+oldN:''}）`;
+  }
+  const can = canManual();
+  const pb = document.getElementById('b-pre-btn');
+  const ob = document.getElementById('b-open-btn');
+  if(pb) pb.disabled = !can || arr.length > 50;
+  if(ob) ob.disabled = !can || arr.length > 50 || !!(BATCH_DATA && BATCH_DATA.test_mode);
+  if(chk && BATCH_DATA && BATCH_DATA.items){
+    const elig = BATCH_DATA.items.filter(x=>x.baodi_status!=='pending');
+    chk.checked = elig.length > 0 && elig.every(x=>BATCH_SEL.has(String(x.acc_id)));
+    chk.indeterminate = !chk.checked && elig.some(x=>BATCH_SEL.has(String(x.acc_id)));
+  }
+}
+
+async function submitBatchPrecheck(){
+  const arr = Array.from(BATCH_SEL.values());
+  if(!arr.length) return;
+  if(arr.length > 50){ ConsoleUI.toast('单批次最多 50 户', 'warn'); return; }
+  const ok = await ConsoleUI.confirmDialog({
+    title: '发起只读预检',
+    message: `确认对已选 ${arr.length} 户发起只读预检？`,
+    detail: '预检会经代理打开各户保底页读取现值（DOM 会多加载 1 次），并同步回本地台账，不会修改任何预算。',
+    confirmText: '开始预检',
+  });
+  if(!ok) return;
+  const payload = {
+    job_type: 'precheck',
+    items: arr.map(it=>({
+      acc_id: String(it.acc_id), acc_name: it.acc_name||'', product: it.product||'',
+      expected_amount: it.baodi_amount,
+    })),
+  };
+  try{
+    const r = await fetch('/api/guarantee/batch/precheck', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload),
+    });
+    const j = await r.json();
+    if(!r.ok || !j.ok){ ConsoleUI.toast(j.message||'预检提交失败', 'err'); return; }
+    ConsoleUI.toast(j.message||'预检任务已入队', 'ok');
+    clearBatchSel();
+    if(j.job) await openBatchJob(j.job.id);
+    await loadBatchAll(false);
+  }catch(e){ ConsoleUI.toast('提交失败：'+e, 'err'); }
+}
+
+function openBatchModal(){
+  const arr = Array.from(BATCH_SEL.values());
+  if(!arr.length) return;
+  if(arr.length > 50){ ConsoleUI.toast('单批次最多 50 户', 'warn'); return; }
+  if(!canManual()){ ConsoleUI.toast('当前账号无手动批量保底权限', 'warn'); return; }
+  BATCH_CUSTOM.clear();
+  BATCH_REOPEN.clear();
+  document.getElementById('bm-cnt').textContent = arr.length + ' 户';
+  document.getElementById('bm-uniform-val').value = '';
+  document.getElementById('bm-note').value = '';
+  document.getElementById('bm-mindelta').value = '0';
+  document.getElementById('bm-floor').value = 'strict';
+  document.getElementById('bm-conflict').value = 'abort_and_sync';
+  toggleBatchExtra();
+  setBatchMode('target_fixed');
+  document.getElementById('b-modal-mask').classList.add('on');
+}
+function closeBatchModal(){
+  document.getElementById('b-modal-mask').classList.remove('on');
+}
+function applyBatchQuickAmt(v){
+  const el = document.getElementById('bm-uniform-val');
+  if(el){ el.value = String(v); renderBatchModalRows(); }
+}
+function setBatchMode(mode){
+  BATCH_MODE = mode;
+  const btns = document.querySelectorAll('#bm-modes button');
+  const order = ['target_fixed','delta_fixed','custom'];
+  btns.forEach((b,i)=>b.classList.toggle('sel', order[i]===mode));
+  const uRow = document.getElementById('bm-uniform-row');
+  const uLab = document.getElementById('bm-uniform-lab');
+  const uHint = document.getElementById('bm-uniform-hint');
+  const qChips = document.getElementById('bm-quick-chips');
+  const intentSel = document.getElementById('bm-intent');
+  if(mode==='target_fixed'){
+    uRow.style.display='flex'; uLab.textContent='目标保底（元）：';
+    uHint.textContent='所有选中账户统一设为该目标（最低 500 元）';
+    if(qChips) qChips.innerHTML = [500,1000,1500,2000,3000].map(v=>`<button type="button" onclick="applyBatchQuickAmt(${v})">${v}</button>`).join('');
+    if(intentSel.value==='ADD_DELTA') intentSel.value='SET_AT_LEAST';
+  }else if(mode==='delta_fixed'){
+    uRow.style.display='flex'; uLab.textContent='统一加价（+元）：';
+    uHint.textContent='在各户当前线上保底基础上增加该金额（仅已开户有效）';
+    if(qChips) qChips.innerHTML = [200,300,500,1000].map(v=>`<button type="button" onclick="applyBatchQuickAmt(${v})">+${v}</button>`).join('');
+    intentSel.value='ADD_DELTA';
+  }else{
+    uRow.style.display='none';
+    if(intentSel.value==='ADD_DELTA') intentSel.value='SET_AT_LEAST';
+  }
+  renderBatchModalRows();
+}
+function toggleBatchExtra(){
+  const fp = document.getElementById('bm-floor').value;
+  document.getElementById('bm-extra-wrap').style.display = (fp==='auto_round_up_capped') ? 'flex' : 'none';
+}
+function setBatchCustomVal(aid, val){
+  const cur = BATCH_CUSTOM.get(aid) || {mode: document.getElementById('bm-intent').value, val:''};
+  cur.val = val;
+  BATCH_CUSTOM.set(aid, cur);
+  _updateBatchModalFooter();
+}
+function setBatchCustomMode(aid, mode){
+  const cur = BATCH_CUSTOM.get(aid) || {mode: mode, val:''};
+  cur.mode = mode;
+  BATCH_CUSTOM.set(aid, cur);
+  renderBatchModalRows();
+}
+function toggleBatchReopen(aid, checked){
+  if(checked) BATCH_REOPEN.add(aid); else BATCH_REOPEN.delete(aid);
+  _updateBatchModalFooter();
+}
+function _evalModalItem(it){
+  const aid = String(it.acc_id);
+  const minOpen = (BATCH_DATA && BATCH_DATA.min_open) || 500;
+  const minDelta = Math.max(0, parseInt(document.getElementById('bm-mindelta')?.value||'0', 10)||0);
+  const cap = it.effective_day_cap || (BATCH_DATA && BATCH_DATA.day_cap) || 50000;
+  const globalIntent = document.getElementById('bm-intent')?.value || 'SET_AT_LEAST';
+  let mode = globalIntent;
+  let rawVal = '';
+  if(BATCH_MODE==='custom'){
+    const c = BATCH_CUSTOM.get(aid) || {};
+    mode = c.mode || globalIntent;
+    rawVal = c.val != null ? String(c.val) : '';
+  }else{
+    rawVal = (document.getElementById('bm-uniform-val')?.value || '').trim();
+  }
+  const v = rawVal==='' ? NaN : Number(rawVal);
+  const intV = (isFinite(v) && Math.floor(v)===v && v > 0) ? v : null;
+  const base = it.baodi_amount;
+  const isDel = it.baodi_status==='deleted';
+  const reopen = BATCH_REOPEN.has(aid);
+  let est = null, err = '', warn = '';
+  if(intV==null){
+    err = '请填正整数金额';
+  }else if(mode==='ADD_DELTA'){
+    if(base==null) err = '未开户不能用加价模式';
+    else{
+      est = base + intV;
+      if(minDelta && intV < minDelta) err = `加幅 < 最小步长 ${minDelta}`;
+      else if(est > cap) err = `预计 ${est} 超过上限 ${cap}`;
+    }
+  }else{
+    est = intV;
+    if(intV < minOpen) err = `不能低于最低开启 ${minOpen}`;
+    else if(intV > cap) err = `超过单品上限 ${cap}`;
+    else if(base!=null && intV <= base) warn = (mode==='SET_AT_LEAST' ? '≤ 已知值，写前若已达标将跳过' : '不高于已知保底，可能被跳过/拦截');
+    else if(base!=null && minDelta && (intV - base) < minDelta) err = `增幅 ${intV-base} < 最小步长 ${minDelta}`;
+  }
+  if(!err && isDel && !reopen) err = '已止损删除，请勾选「允许重开」或移出';
+  if(!err && it.known_floor!=null && est!=null && est < it.known_floor){
+    warn = `低于近期参考下限 ${Math.ceil(it.known_floor)}`;
+  }
+  return {aid, mode, rawVal, intV, est, err, warn, isDel, reopen};
+}
+function renderBatchModalRows(){
+  const arr = Array.from(BATCH_SEL.values());
+  const tb = document.getElementById('bm-tbody');
+  if(!tb) return;
+  tb.innerHTML = arr.map(it=>{
+    const ev = _evalModalItem(it);
+    const snap = it.baodi_amount!=null
+      ? `<span class="mono">${esc(it.baodi_amount)}</span>`
+      : '<span class="dim2">未开</span>';
+    const stLbl = it.baodi_status==='deleted' ? '<span class="chip warn">已删</span>'
+      : (it.baodi_status==='open' ? '<span class="chip ok">已开</span>' : '<span class="chip">未开</span>');
+    const modeCell = BATCH_MODE==='custom'
+      ? `<select class="bm-inp" style="width:104px!important;text-align:left!important" onchange="setBatchCustomMode('${esc(ev.aid)}',this.value)">
+           <option value="SET_AT_LEAST"${ev.mode==='SET_AT_LEAST'?' selected':''}>至少达到</option>
+           <option value="SET_EXACT_IF_MATCH"${ev.mode==='SET_EXACT_IF_MATCH'?' selected':''}>严格匹配</option>
+           <option value="ADD_DELTA"${ev.mode==='ADD_DELTA'?' selected':''}>现值加价</option>
+         </select>`
+      : `<span class="small">${esc(B_INTENT_LBL[ev.mode]||ev.mode)}</span>`;
+    const valCell = BATCH_MODE==='custom'
+      ? `<input class="bm-inp" type="number" step="100" min="100" value="${esc(ev.rawVal)}"
+                oninput="setBatchCustomVal('${esc(ev.aid)}',this.value)">`
+      : `<span class="mono">${ev.intV!=null?(ev.mode==='ADD_DELTA'?'+'+ev.intV:ev.intV):'—'}</span>`;
+    const estCell = ev.est!=null ? `<b class="amt num" id="bm-est-${esc(ev.aid)}">${esc(ev.est)}</b>` : `<span class="dim2" id="bm-est-${esc(ev.aid)}">—</span>`;
+    const roCell = ev.isDel
+      ? `<label class="chk"><input type="checkbox"${ev.reopen?' checked':''} onchange="toggleBatchReopen('${esc(ev.aid)}',this.checked)">重开</label>`
+      : '<span class="dim2 small">—</span>';
+    const tip = ev.err ? `<span class="bad small">${esc(ev.err)}</span>`
+      : (ev.warn ? `<span class="warn small">${esc(ev.warn)}</span>` : '<span class="ok small">就绪</span>');
+    return `<tr>
+      <td class="acc"><span class="nm">${esc(shortName(it.acc_name)||ev.aid)}</span>
+        <div class="small dim2 mono">${esc(ev.aid)} ${esc(it.product||'')}</div></td>
+      <td class="right">${snap}</td>
+      <td>${stLbl}</td>
+      <td>${modeCell}</td>
+      <td class="right">${valCell}</td>
+      <td class="right">${estCell}</td>
+      <td>${roCell}</td>
+      <td id="bm-tip-${esc(ev.aid)}">${tip}</td>
+    </tr>`;
+  }).join('');
+  _updateBatchModalFooter();
+}
+function _updateBatchModalFooter(){
+  const arr = Array.from(BATCH_SEL.values());
+  let errN = 0, warnN = 0, oldN = 0;
+  arr.forEach(it=>{
+    if(it.freshness==='old') oldN++;
+    const ev = _evalModalItem(it);
+    if(ev.err) errN++; else if(ev.warn) warnN++;
+    const estEl = document.getElementById('bm-est-'+ev.aid);
+    if(estEl) estEl.outerHTML = ev.est!=null ? `<b class="amt num" id="bm-est-${esc(ev.aid)}">${esc(ev.est)}</b>` : `<span class="dim2" id="bm-est-${esc(ev.aid)}">—</span>`;
+    const tipEl = document.getElementById('bm-tip-'+ev.aid);
+    if(tipEl) tipEl.innerHTML = ev.err ? `<span class="bad small">${esc(ev.err)}</span>`
+      : (ev.warn ? `<span class="warn small">${esc(ev.warn)}</span>` : '<span class="ok small">就绪</span>');
+  });
+  const warnBox = document.getElementById('bm-warn');
+  if(warnBox){
+    const parts = [
+      '• 所有写入均严格通过代理端口串行执行（独立 FIFO 队列，与自动保底共用执行锁、不阻塞转账队列）。',
+      '• 执行前会同页读回快手实时保底值：若与快照不符，将按「冲突策略」安全处置并自动回写最新值到台账。',
+      '• 手动写入与同步记录不会进入模型训练样本；成功后自动保底将对该户冷却 10 分钟。',
+    ];
+    if(oldN) parts.push(`• 注意：有 ${oldN} 户快照距今超过 60 分钟；若担心平台已被手工改动，建议先取消并点「只读预检现值」，或保持默认「中止并同步现值」策略。`);
+    warnBox.innerHTML = parts.join('<br>');
+  }
+  const fi = document.getElementById('bm-foot-info');
+  if(fi) fi.textContent = errN ? `还有 ${errN} 户未通过校验，请修正后再提交` : (warnN ? `全部通过校验（${warnN} 户有提示）` : `共 ${arr.length} 户全部就绪`);
+  const btn = document.getElementById('bm-submit-btn');
+  if(btn) btn.disabled = !canManual() || errN > 0 || !arr.length;
+}
+async function submitBatchWrite(){
+  const arr = Array.from(BATCH_SEL.values());
+  const evals = arr.map(it=>({it, ev:_evalModalItem(it)}));
+  if(evals.some(x=>x.ev.err)){ ConsoleUI.toast('请先修正未通过校验的账号', 'warn'); return; }
+  const btn = document.getElementById('bm-submit-btn');
+  btn.disabled = true; btn.textContent = '提交中…';
+  const payload = {
+    job_type: 'manual_write',
+    intent_mode: document.getElementById('bm-intent').value,
+    on_conflict: document.getElementById('bm-conflict').value,
+    floor_policy: document.getElementById('bm-floor').value,
+    max_extra_abs: parseInt(document.getElementById('bm-extra').value||'300', 10)||300,
+    min_delta: parseInt(document.getElementById('bm-mindelta').value||'0', 10)||0,
+    note: document.getElementById('bm-note').value.trim(),
+    items: evals.map(({it, ev})=>({
+      acc_id: ev.aid, acc_name: it.acc_name||'', product: it.product||'',
+      expected_amount: it.baodi_amount,
+      intent_mode: ev.mode, value: ev.intV, allow_reopen: ev.reopen,
+    })),
+  };
+  try{
+    const r = await fetch('/api/guarantee/batch/submit', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload),
+    });
+    const j = await r.json();
+    if(!r.ok || !j.ok){ ConsoleUI.toast(j.message||'提交失败', 'err'); return; }
+    ConsoleUI.toast(j.message||'批量保底任务已入队', 'ok');
+    closeBatchModal();
+    clearBatchSel();
+    if(j.job) await openBatchJob(j.job.id);
+    await loadBatchAll(false);
+  }catch(e){ ConsoleUI.toast('提交失败：'+e, 'err'); }
+  finally{ btn.disabled = false; btn.textContent = '确认入队执行'; }
+}
+
+async function loadBatchQueueAndJobs(){
+  try{
+    const [rq, rj] = await Promise.all([
+      fetch('/api/guarantee/batch/queue', {cache:'no-store'}),
+      fetch('/api/guarantee/batch/jobs?limit=30', {cache:'no-store'}),
+    ]);
+    if(rq.ok){
+      const q = await rq.json();
+      const runN = (q.running||[]).length, qN = Number(q.total_queued||0);
+      BATCH_ACTIVE_CNT = runN + qN;
+      const nowActive = BATCH_ACTIVE_CNT > 0;
+      const finishedJustNow = BATCH_WAS_ACTIVE && !nowActive;
+      BATCH_WAS_ACTIVE = nowActive;
+      renderBatchQueueBanner(q);
+      const tEl = document.getElementById('tabs');
+      if(tEl && DATA) tEl.innerHTML = tabsHTML();
+      if(finishedJustNow && UI.tab==='batch') loadBatchAccounts(false);
+    }
+    if(rj.ok){
+      const j = await rj.json();
+      renderBatchJobs(j.items||[]);
+    }
+    if(BATCH_OPEN_JOB_ID && BATCH_OPEN_JOB && ['queued','running'].includes(BATCH_OPEN_JOB.status)){
+      await openBatchJob(BATCH_OPEN_JOB_ID, true);
+    }
+  }catch(e){}
+}
+function renderBatchQueueBanner(q){
+  const el = document.getElementById('b-qbanner');
+  if(!el) return;
+  const run = q.running || [], qN = Number(q.total_queued||0);
+  let cls = 'q-banner', html = '';
+  if(run.length){
+    cls += ' run';
+    const r0 = run[0];
+    html = `<span class="chip info">执行中</span><span>正在处理 <b class="mono">${esc(r0.job_id)}</b>（${r0.job_type==='precheck'?'只读预检':'批量写入'} · ${esc(r0.created_by||'-')}）${qN?` · 另有 <b>${qN}</b> 个任务排队（将复用同一浏览器会话省流量）`:''}</span>`;
+  }else if(q.lock_busy){
+    cls += ' busy';
+    html = `<span class="chip warn">等待执行锁</span><span>保底执行锁正被占用（<span class="mono">${esc(q.lock_holder||'其他进程')}</span>）${qN?` · 队列中有 <b>${qN}</b> 个任务待锁释放后自动执行`:''}</span>`;
+  }else if(qN){
+    cls += ' busy';
+    html = `<span class="chip warn">排队 ${qN}</span><span>队列中有 <b>${qN}</b> 个手动任务等待调度器认领</span>`;
+  }else{
+    html = `<span class="chip ok">队列空闲</span><span class="dim2">所有保底读写均严格走代理端口 · 外部账户平台数据查询零代理流量</span>`;
+  }
+  el.className = cls;
+  el.innerHTML = html + '<span class="spacer"></span><button class="btn sm" onclick="loadBatchQueueAndJobs()">刷新队列</button>';
+}
+function renderBatchJobs(items){
+  const tb = document.getElementById('b-jobs-body');
+  if(!tb) return;
+  document.getElementById('b-jobs-tail').textContent = `最近 ${items.length} 条（新 → 旧）`;
+  if(!items.length){
+    tb.innerHTML = '<tr><td colspan="7" class="empty">暂无批量任务记录</td></tr>';
+    return;
+  }
+  tb.innerHTML = items.map(x=>{
+    const [stLbl, stCls] = B_JOB_ST[x.status] || [x.status,'chip'];
+    const typeLbl = x.job_type==='precheck' ? '<span class="chip">预检</span>' : '<span class="chip warn">写入</span>';
+    const stat = `<span class="chip ok">成 ${x.ok_cnt||0}</span>`
+      + (x.skip_cnt ? ` <span class="chip">跳 ${x.skip_cnt}</span>` : '')
+      + (x.conflict_cnt ? ` <span class="chip warn">冲 ${x.conflict_cnt}</span>` : '')
+      + (x.fail_cnt ? ` <span class="chip bad">败 ${x.fail_cnt}</span>` : '')
+      + ` <span class="dim2 small">/ ${x.total_cnt||0}</span>`;
+    const traf = `<span class="mono">${esc(fmtBytes(x.proxy_bytes))}</span>`
+      + (x.cache_hit_bytes ? `<div class="small dim2 mono">缓存 ${esc(fmtBytes(x.cache_hit_bytes))}</div>` : '');
+    return `<tr>
+      <td><span class="mono small">${esc(x.id)}</span> ${typeLbl}</td>
+      <td class="small">${esc(x.created_by||'-')}</td>
+      <td class="mono small dim">${esc(x.created_at||'')}</td>
+      <td><span class="${stCls}">${esc(stLbl)}</span></td>
+      <td>${stat}</td>
+      <td class="right">${traf}</td>
+      <td>
+        <button class="btn sm" onclick="openBatchJob('${esc(x.id)}')">${BATCH_OPEN_JOB_ID===x.id?'刷新明细':'查看明细'}</button>
+        ${x.note?`<span class="small dim2" style="margin-left:6px">${esc(x.note)}</span>`:''}
+        ${x.error?`<div class="small bad">${esc(x.error)}</div>`:''}
+      </td>
+    </tr>`;
+  }).join('');
+}
+async function openBatchJob(jobId, silent){
+  try{
+    const r = await fetch('/api/guarantee/batch/job?id='+encodeURIComponent(jobId), {cache:'no-store'});
+    if(!r.ok){ if(!silent) ConsoleUI.toast('读取任务详情失败', 'err'); return; }
+    const j = await r.json();
+    if(!j.ok || !j.job) return;
+    BATCH_OPEN_JOB_ID = jobId;
+    BATCH_OPEN_JOB = j.job;
+    renderBatchJobDetail(j.job);
+  }catch(e){}
+}
+function closeBatchJobDetail(){
+  BATCH_OPEN_JOB_ID = null; BATCH_OPEN_JOB = null;
+  const box = document.getElementById('b-job-detail');
+  if(box) box.style.display = 'none';
+}
+function renderBatchJobDetail(job){
+  const box = document.getElementById('b-job-detail');
+  if(!box) return;
+  const [stLbl, stCls] = B_JOB_ST[job.status] || [job.status,'chip'];
+  const items = job.items || [];
+  const floorItems = items.filter(it=>it.status==='failed_below_floor' && it.suggested_target);
+  const retryItems = items.filter(it=>['conflict_synced','failed','failed_below_floor'].includes(it.status));
+  const done = !['queued','running'].includes(job.status);
+  const can = canManual() && done && !(BATCH_DATA && BATCH_DATA.test_mode);
+  const rows = items.map(it=>{
+    const [il, ic] = B_ITEM_ST[it.status] || [it.status,'chip'];
+    return `<tr>
+      <td class="acc"><span class="nm">${esc(shortName(it.acc_name)||it.acc_id)}</span>
+        <div class="small dim2 mono">${esc(it.acc_id)} ${esc(it.product||'')}</div></td>
+      <td class="right mono">${it.expected_amount!=null?esc(it.expected_amount):'—'}</td>
+      <td class="right mono">${it.live_before!=null?esc(it.live_before):'—'}</td>
+      <td class="small">${esc(B_INTENT_LBL[it.intent_mode]||it.intent_mode)} ${it.input_value!=null?`<b class="mono">${esc(it.input_value)}</b>`:''}</td>
+      <td class="right mono">${it.target_computed!=null?`<b>${esc(it.target_computed)}</b>`:'—'}</td>
+      <td class="right mono warn">${it.floor_seen!=null?esc(it.floor_seen):'—'}</td>
+      <td class="right mono ok">${it.suggested_target!=null?`<b>${esc(it.suggested_target)}</b>`:'—'}</td>
+      <td><span class="${ic}">${esc(il)}</span></td>
+      <td class="small dim2">${esc(it.message||'')}</td>
+    </tr>`;
+  }).join('');
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div class="b-detail-hd">
+      <b>任务明细 <span class="mono">${esc(job.id)}</span></b>
+      <span class="${stCls}">${esc(stLbl)}</span>
+      <span class="small dim2">代理流量 <b class="mono">${esc(fmtBytes(job.proxy_bytes))}</b> · 缓存命中 <b class="mono">${esc(fmtBytes(job.cache_hit_bytes))}</b></span>
+      <span class="spacer"></span>
+      ${(can && floorItems.length && job.job_type!=='precheck')
+        ? `<button class="btn sm on" onclick="retryBatchJob('${esc(job.id)}','suggested',${floorItems.length})">一键按平台建议下限重试（${floorItems.length} 户）</button>` : ''}
+      ${(can && retryItems.length && job.job_type!=='precheck')
+        ? `<button class="btn sm" onclick="retryBatchJob('${esc(job.id)}','latest',${retryItems.length})">基于最新现值重试（${retryItems.length} 户）</button>` : ''}
+      <button class="btn sm" onclick="openBatchJob('${esc(job.id)}')">刷新</button>
+      <button class="btn sm" onclick="closeBatchJobDetail()">收起</button>
+    </div>
+    <div class="tbl-wrap short" style="border:1px solid var(--line2);border-radius:8px;background:var(--panel)">
+      <table>
+        <thead><tr>
+          <th>账号 / 产品</th>
+          <th style="width:76px" class="right">快照</th>
+          <th style="width:76px" class="right">线上读回</th>
+          <th style="width:118px">意图 / 输入</th>
+          <th style="width:82px" class="right">计算目标</th>
+          <th style="width:76px" class="right">平台下限</th>
+          <th style="width:76px" class="right">建议值</th>
+          <th style="width:94px">结果</th>
+          <th>说明</th>
+        </tr></thead>
+        <tbody>${rows || '<tr><td colspan="9" class="empty">无明细</td></tr>'}</tbody>
+      </table>
+    </div>`;
+}
+async function retryBatchJob(jobId, mode, cnt){
+  const ok = await ConsoleUI.confirmDialog({
+    title: mode==='suggested' ? '按平台建议下限重试' : '基于最新现值重试',
+    message: mode==='suggested'
+      ? `确认按平台返回的百元取整建议值重试 ${cnt} 户低于下限的账号？`
+      : `确认以最新线上读回值作为快照，重试 ${cnt} 户冲突/失败账号？`,
+    detail: '将创建新批次入队执行（默认严格下限策略），不影响历史批次审计记录。',
+    confirmText: '确认重试入队',
+  });
+  if(!ok) return;
+  try{
+    const r = await fetch('/api/guarantee/batch/retry', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({job_id: jobId, mode: mode}),
+    });
+    const j = await r.json();
+    if(!r.ok || !j.ok){ ConsoleUI.toast(j.message||'重试提交失败', 'err'); return; }
+    ConsoleUI.toast(j.message||'重试批次已入队', 'ok');
+    if(j.job) await openBatchJob(j.job.id);
+    await loadBatchAll(false);
+  }catch(e){ ConsoleUI.toast('重试失败：'+e, 'err'); }
+}
+
+/* ============ 交互 ============ */
+async function toggleTask(enable){
+  const ok = await ConsoleUI.confirmDialog({
+    title: enable ? '开启自动保底任务' : '关闭自动保底任务',
+    message: enable
+      ? '确认开启「自动保底」定时任务？'
+      : '确认关闭「自动保底」定时任务？',
+    detail: enable
+      ? '开启后每 10 分钟自动执行一轮（夜窗 00:30–08:30 / 日窗 09:00–23:00）。'
+      : '关闭后到再次开启前都不会自动执行任何保底操作。',
+    confirmText: enable ? '确认开启' : '确认关闭',
+    danger: !enable,
+  });
+  if(!ok) return;
+  try{
+    const r=await fetch('/api/guarantee/task/'+(enable?'enable':'disable'),{method:'POST'});
+    const j=await r.json();
+    ConsoleUI.toast(j.ok ? (enable?'自动保底已开启':'自动保底已关闭') : ('操作失败：'+(j.message||'未知错误')), j.ok?'ok':'err');
+    await tick(true);
+  }catch(e){ ConsoleUI.toast('操作失败：'+e, 'err'); }
+}
+async function setStrategy(name){
+  const labels={conservative:'保守',neutral:'中性',aggressive:'激进'};
+  const ok = await ConsoleUI.confirmDialog({
+    title: '切换增幅策略档位',
+    message: `确认将全局增幅策略切换为「${labels[name]||name}」？`,
+    detail: '保存后下一轮自动生效（全局所有账号统一生效，无需重启服务）。',
+    confirmText: '确认切换',
+  });
+  if(!ok) return;
+  try{
+    const r=await fetch('/api/guarantee/strategy/set?name='+encodeURIComponent(name),{method:'POST'});
+    const j=await r.json();
+    ConsoleUI.toast(j.ok ? `策略已切换为「${labels[name]||name}」` : ('切换失败：'+(j.message||'未知错误')), j.ok?'ok':'err');
+    await tick(true);
+  }catch(e){ ConsoleUI.toast('切换失败：'+e, 'err'); }
+}
+
+/* ============ 备款户余额 ============ */
+function fundHTML(d){
+  const f = d.fund || {}, items = f.items || [];
+  const tail = document.getElementById('fund-tail');
+  if(tail){
+    tail.innerHTML = (f.total==null)
+      ? '尚未采集 · 每轮结束后自动读取'
+      : `合计 <b class="num" style="color:var(--info)">${money(f.total,3)}</b> 元 · ${esc(f.t||'—')}`;
+  }
+  if(!items.length) return '<div class="empty">未配置备款户（config.FUND_ACCOUNTS）</div>';
+  return '<div class="fund">' + items.map(it=>{
+    const v = it.total_avail==null ? '—' : money(it.total_avail,3);
+    const st = it.status==='ok' ? ''
+      : (it.status==='none' ? '<span class="chip">未采集</span>'
+                            : `<span class="chip bad" title="${esc(it.message||'')}">${
+                                 it.status==='notfound'?'未找到':(it.status==='skipped'?'已跳过':'失败')}</span>`);
+    return `<div class="it">
+      <div class="h"><span class="chip">${esc(it.label||'账户')}</span>
+        <span class="mono">${esc(it.acc_id)}</span>${st}
+        <span class="mono time">${esc(it.t||'')}</span></div>
+      <div class="v num ${it.total_avail==null?'dim':''}">${esc(v)}
+        <small style="font-size:12px;color:var(--dim);font-weight:400">元</small></div>
+      <div class="m" title="${esc(it.name||'')}">${esc(it.name||'—')}${it.product?' · '+esc(it.product):''}</div>
+    </div>`;
+  }).join('') + '</div>';
+}
+
+/* ============ 主循环 ============ */
+let FAILS = 0;
+async function tick(manual){
+  const btn=document.getElementById('refresh');
+  if(manual && btn) btn.classList.add('spin');
+  try{
+    const [r, rn] = await Promise.all([
+      fetch('/api/guarantee/data', {cache:'no-store'}),
+      fetch('/api/guarantee/night', {cache:'no-store'}).catch(()=>null)
+    ]);
+    if(r.status===401){ window.top.location.href='/login'; return; }
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d = await r.json();
+    DATA = d;
+    NIGHT = (rn && rn.ok) ? await rn.json() : null;
+    FAILS = 0;
+
+    headerHTML(d);
+    renderHero(d);
+    document.getElementById('latest').innerHTML = latestHTML(d);
+    document.getElementById('control').innerHTML = controlHTML(d);
+    document.getElementById('fund').innerHTML = fundHTML(d);
+    document.getElementById('tabs').innerHTML = tabsHTML();
+    document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on', p.id==='pane-'+UI.tab));
+    renderOps();
+    renderGuard();
+    perfHTML(d);
+    renderHistory(d);
+    nightHTML(NIGHT);
+    renderSettings(d);
+    if(UI.tab==='batch' && !BATCH_LOADED) loadBatchAll(false);
+    else if(UI.tab==='batch' || BATCH_ACTIVE_CNT > 0) loadBatchQueueAndJobs();
+
+    const t=d.today||{}, ops=d.ops||[], rs=d.rounds||[], g=d.guard_watch||[];
+    document.getElementById('foot').innerHTML =
+      `<span>数据源 <b>data/baodi.db</b> · <b>data/baodi_night.db</b></span>
+       <span>本次渲染 <b class="mono">${esc(d.generated_at||'—')}</b></span>
+       <span>操作明细 <b>${ops.length}</b> 条 · 轮次 <b>${rs.length}</b> · 兜底 <b>${g.length}</b> · 日志 <b>${(d.log||[]).length}</b></span>
+       <span>今日 <b>${esc(t.ops==null?'—':t.ops)}</b> 笔 / <b>${esc(t.rounds==null?'—':t.rounds)}</b> 轮</span>
+       <span class="dim2">每 8 秒自动刷新${d.local_write?'':' · 只读权限'}</span>`;
+  }catch(e){
+    FAILS++;
+    const el=document.getElementById('livetxt');
+    if(el){ el.textContent = '连接失败 · 重试中'; el.title = String(e); }
+    const dot=document.getElementById('livedot');
+    if(dot) dot.className='dot off';
+    if(manual) ConsoleUI.toast('刷新失败：'+e, 'err');
+  }finally{
+    if(btn) setTimeout(()=>btn.classList.remove('spin'), 500);
+  }
+}
+ConsoleUI.bindModalEsc(()=>document.getElementById('b-modal-mask').classList.contains('on'), closeBatchModal);
+ConsoleUI.bindModalEsc(()=>document.getElementById('rule-modal-mask').classList.contains('on'), closeRuleModal);
+applyOverviewFoldState();
+setInterval(()=>{ if(!document.hidden) tick(false); }, 8000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) tick(false); });
+tick(true);
+</script>
+</body>
+</html>

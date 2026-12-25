@@ -1,0 +1,70 @@
+name: Release Guardrails Check
+
+on:
+  push:
+    branches: ["main", "dev", "feat/**"]
+  pull_request:
+    branches: ["main", "dev"]
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 1. Syntax check (compileall)
+        run: python -m compileall -q app
+
+      - name: 2. Block tracked runtime data, secrets, and binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          BAD=$(git ls-files | grep -E '^(data/|logs/|输出/|backups/)|(\.(db|db-shm|db-wal|exe)$)|(credentials.*\.json$)|(^|/)(\.env(\..+)?)$' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$BAD" ]; then
+            echo "::error::检测到不应提交到 Git 的运行态数据、凭据或大二进制文件："
+            echo "$BAD"
+            exit 1
+          fi
+          echo "OK: 未检测到违禁跟踪文件。"
+
+      - name: 3. Protect frozen baodi bot zone
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+            HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+            HEAD_SHA="${{ github.sha }}"
+          fi
+
+          # 首次推送新分支且无有效基准 SHA 时跳过 diff
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "INFO: 首次提交或新分支无基准 SHA，跳过禁区 diff 检查。"
+            exit 0
+          fi
+
+          TOUCHED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- app/auto_baodi.py app/baodi/ || true)
+          if [ -n "$TOUCHED" ]; then
+            MSG=$(git log -1 --pretty=%B "$HEAD_SHA")
+            if echo "$MSG" | grep -q "\[allow-baodi-change\]"; then
+              echo "::warning::本次提交修改了保底禁区（已携带 [allow-baodi-change] 授权标记）："
+              echo "$TOUCHED"
+            else
+              echo "::error::本次提交触碰了保底机器人禁区（app/auto_baodi.py 或 app/baodi/）！"
+              echo "$TOUCHED"
+              echo "如确需修改，请在提交信息中明确加入 [allow-baodi-change] 后再推送。"
+              exit 1
+            fi
+          else
+            echo "OK: 未触碰 app/auto_baodi.py 与 app/baodi/ 禁区。"
+          fi
